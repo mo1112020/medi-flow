@@ -1,12 +1,14 @@
-import { Home, Users, Calendar, UserCog, BarChart3, LogOut, Activity } from "lucide-react";
+import { Home, Users, Calendar, UserCog, BarChart3, LogOut, Activity, Clock } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useUserRole } from "@/hooks/useUserRole";
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const { isAdmin, isDoctor, isNurse } = useUserRole();
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -19,12 +21,20 @@ const Sidebar = () => {
   };
 
   const menuItems = [
-    { icon: Home, label: "Dashboard", path: "/" },
-    { icon: Users, label: "Patients", path: "/patients" },
-    { icon: Calendar, label: "Appointments", path: "/appointments" },
-    { icon: UserCog, label: "Doctors & Staff", path: "/staff" },
-    { icon: BarChart3, label: "Reports", path: "/reports" },
+    { icon: Home, label: "Dashboard", path: "/", roles: ["admin", "doctor", "nurse"] },
+    { icon: Users, label: "Patients", path: "/patients", roles: ["admin", "doctor"] },
+    { icon: Calendar, label: "Appointments", path: "/appointments", roles: ["admin"] },
+    { icon: UserCog, label: "Doctors & Staff", path: "/staff", roles: ["admin"] },
+    { icon: BarChart3, label: "Reports", path: "/reports", roles: ["admin"] },
+    { icon: Clock, label: "Shift Tracker", path: "/shift-tracker", roles: ["nurse"] },
   ];
+
+  const filteredMenuItems = menuItems.filter(item => {
+    if (isAdmin) return item.roles.includes("admin");
+    if (isDoctor) return item.roles.includes("doctor");
+    if (isNurse) return item.roles.includes("nurse");
+    return false;
+  });
 
   return (
     <aside className="w-64 bg-card border-r border-border flex flex-col h-screen">
@@ -39,7 +49,7 @@ const Sidebar = () => {
       </div>
       
       <nav className="flex-1 p-4 space-y-2">
-        {menuItems.map((item) => (
+        {filteredMenuItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
