@@ -194,60 +194,6 @@ const ShiftTracker = () => {
         </Popover>
       </div>
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Daily Hours
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-primary">
-              {formatHours(dailyHours)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {format(selectedDate, "MMM d, yyyy")}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Weekly Hours
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-primary">
-              {formatHours(weeklyHours)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Week of {format(startOfWeek(selectedDate, { weekStartsOn: 1 }), "MMM d")}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Monthly Hours
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-primary">
-              {formatHours(monthlyHours)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {format(selectedDate, "MMMM yyyy")}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
       <Card>
         <CardHeader>
           <CardTitle>Current Shift</CardTitle>
@@ -316,6 +262,60 @@ const ShiftTracker = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Working Hours Statistics */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Daily Hours
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-primary">
+              {formatHours(dailyHours)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {format(selectedDate, "MMM d, yyyy")}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Weekly Hours
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-primary">
+              {formatHours(weeklyHours)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Week of {format(startOfWeek(selectedDate, { weekStartsOn: 1 }), "MMM d")}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Monthly Hours
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-primary">
+              {formatHours(monthlyHours)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {format(selectedDate, "MMMM yyyy")}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };
