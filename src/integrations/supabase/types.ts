@@ -113,6 +113,33 @@ export type Database = {
         }
         Relationships: []
       }
+      nurse_shifts: {
+        Row: {
+          created_at: string
+          end_time: string | null
+          id: string
+          nurse_id: string
+          start_time: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          end_time?: string | null
+          id?: string
+          nurse_id: string
+          start_time?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          end_time?: string | null
+          id?: string
+          nurse_id?: string
+          start_time?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       patient_documents: {
         Row: {
           document_name: string
