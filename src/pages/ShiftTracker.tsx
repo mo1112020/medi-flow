@@ -5,8 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
-import { Clock, Play, Square, CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
+import { Clock, Play, Square, CalendarIcon, TrendingUp } from "lucide-react";
+import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
 
 const ShiftTracker = () => {
@@ -15,6 +15,9 @@ const ShiftTracker = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [dailyHours, setDailyHours] = useState(0);
+  const [weeklyHours, setWeeklyHours] = useState(0);
+  const [monthlyHours, setMonthlyHours] = useState(0);
 
   // Live timer for active shift
   useEffect(() => {
@@ -30,11 +33,21 @@ const ShiftTracker = () => {
     fetchShifts();
   }, [selectedDate]);
 
+  const calculateTotalHours = (shifts: any[]) => {
+    return shifts.reduce((total, shift) => {
+      if (!shift.start_time) return total;
+      const startTime = new Date(shift.start_time);
+      const endTime = shift.end_time ? new Date(shift.end_time) : currentTime;
+      const hours = (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
+      return total + hours;
+    }, 0);
+  };
+
   const fetchShifts = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    // Fetch shifts for selected date
+    // Fetch shifts for selected date (daily)
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
     const nextDay = format(new Date(selectedDate.getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
     
@@ -47,6 +60,35 @@ const ShiftTracker = () => {
       .order("start_time", { ascending: false });
 
     setShifts(data || []);
+    setDailyHours(calculateTotalHours(data || []));
+    
+    // Fetch weekly shifts
+    const weekStart = format(startOfWeek(selectedDate, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const weekEnd = format(endOfWeek(selectedDate, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const nextWeekDay = format(new Date(endOfWeek(selectedDate, { weekStartsOn: 1 }).getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
+    
+    const { data: weeklyData } = await supabase
+      .from("nurse_shifts")
+      .select("*")
+      .eq("nurse_id", user.id)
+      .gte("start_time", weekStart)
+      .lt("start_time", nextWeekDay);
+    
+    setWeeklyHours(calculateTotalHours(weeklyData || []));
+    
+    // Fetch monthly shifts
+    const monthStart = format(startOfMonth(selectedDate), 'yyyy-MM-dd');
+    const monthEnd = format(endOfMonth(selectedDate), 'yyyy-MM-dd');
+    const nextMonthDay = format(new Date(endOfMonth(selectedDate).getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
+    
+    const { data: monthlyData } = await supabase
+      .from("nurse_shifts")
+      .select("*")
+      .eq("nurse_id", user.id)
+      .gte("start_time", monthStart)
+      .lt("start_time", nextMonthDay);
+    
+    setMonthlyHours(calculateTotalHours(monthlyData || []));
     
     // Check for active shift (any ongoing shift, not just for selected date)
     const { data: activeData } = await supabase
@@ -110,6 +152,12 @@ const ShiftTracker = () => {
     return `${hours}h ${minutes}m ${seconds}s`;
   };
 
+  const formatHours = (hours: number) => {
+    const h = Math.floor(hours);
+    const m = Math.floor((hours - h) * 60);
+    return `${h}h ${m}m`;
+  };
+
   if (loading) {
     return <div className="p-8">Loading...</div>;
   }
@@ -144,6 +192,60 @@ const ShiftTracker = () => {
             />
           </PopoverContent>
         </Popover>
+      </div>
+
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Daily Hours
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-primary">
+              {formatHours(dailyHours)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {format(selectedDate, "MMM d, yyyy")}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Weekly Hours
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-primary">
+              {formatHours(weeklyHours)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Week of {format(startOfWeek(selectedDate, { weekStartsOn: 1 }), "MMM d")}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardDescription className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Monthly Hours
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-primary">
+              {formatHours(monthlyHours)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {format(selectedDate, "MMMM yyyy")}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
