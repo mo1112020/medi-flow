@@ -9,6 +9,7 @@ import Patients from "./pages/Patients";
 import Appointments from "./pages/Appointments";
 import Staff from "./pages/Staff";
 import Reports from "./pages/Reports";
+import ShiftTracker from "./pages/ShiftTracker";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -26,6 +27,7 @@ const App = () => (
           <Route path="/appointments" element={<Appointments />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/shift-tracker" element={<ShiftTracker />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
