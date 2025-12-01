@@ -48,11 +48,11 @@ const Appointments = () => {
             <p className="text-muted-foreground">Schedule and manage appointments</p>
           </div>
           <Button 
-            onClick={() => navigate("/appointments/new")}
+            onClick={() => navigate("/appointments/book")}
             className="gap-2"
           >
             <Plus className="h-4 w-4" />
-            New Appointment
+            Book Appointment
           </Button>
         </div>
 
@@ -97,11 +97,11 @@ const Appointments = () => {
                 <p className="text-muted-foreground mb-4">No appointments scheduled</p>
                 <Button 
                   variant="outline"
-                  onClick={() => navigate("/appointments/new")}
+                  onClick={() => navigate("/appointments/book")}
                   className="gap-2"
                 >
                   <Plus className="h-4 w-4" />
-                  Schedule First Appointment
+                  Book First Appointment
                 </Button>
               </div>
             )}
