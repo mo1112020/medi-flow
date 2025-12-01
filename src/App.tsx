@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
 import Patients from "./pages/Patients";
+import PatientForm from "./pages/PatientForm";
 import Appointments from "./pages/Appointments";
 import Staff from "./pages/Staff";
 import Reports from "./pages/Reports";
@@ -24,6 +25,7 @@ const App = () => (
           <Route path="/" element={<Dashboard />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/patients" element={<Patients />} />
+          <Route path="/patients/new" element={<PatientForm />} />
           <Route path="/appointments" element={<Appointments />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/reports" element={<Reports />} />
