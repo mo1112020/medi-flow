@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
-import { Clock, Play, Square, CalendarIcon, TrendingUp } from "lucide-react";
+import { Clock, Play, Square, CalendarIcon, TrendingUp, ArrowLeft } from "lucide-react";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
 
 const ShiftTracker = () => {
+  const navigate = useNavigate();
   const [activeShift, setActiveShift] = useState<any>(null);
   const [shifts, setShifts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -164,6 +166,15 @@ const ShiftTracker = () => {
 
   return (
     <div className="p-8 space-y-6">
+      <Button
+        variant="ghost"
+        onClick={() => navigate("/")}
+        className="gap-2 mb-4"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Dashboard
+      </Button>
+      
       <div className="flex justify-between items-start">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Shift Tracker</h1>
