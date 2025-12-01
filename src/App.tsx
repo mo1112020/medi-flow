@@ -8,6 +8,7 @@ import Auth from "./pages/Auth";
 import Patients from "./pages/Patients";
 import PatientForm from "./pages/PatientForm";
 import Appointments from "./pages/Appointments";
+import AppointmentBooking from "./pages/AppointmentBooking";
 import Staff from "./pages/Staff";
 import Reports from "./pages/Reports";
 import ShiftTracker from "./pages/ShiftTracker";
@@ -27,6 +28,7 @@ const App = () => (
           <Route path="/patients" element={<Patients />} />
           <Route path="/patients/new" element={<PatientForm />} />
           <Route path="/appointments" element={<Appointments />} />
+          <Route path="/appointments/book" element={<AppointmentBooking />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/shift-tracker" element={<ShiftTracker />} />
