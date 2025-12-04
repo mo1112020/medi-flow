@@ -7,6 +7,7 @@ import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
 import Patients from "./pages/Patients";
 import PatientForm from "./pages/PatientForm";
+import PatientDetail from "./pages/PatientDetail";
 import Appointments from "./pages/Appointments";
 import AppointmentBooking from "./pages/AppointmentBooking";
 import Staff from "./pages/Staff";
@@ -27,6 +28,7 @@ const App = () => (
           <Route path="/auth" element={<Auth />} />
           <Route path="/patients" element={<Patients />} />
           <Route path="/patients/new" element={<PatientForm />} />
+          <Route path="/patients/:id" element={<PatientDetail />} />
           <Route path="/appointments" element={<Appointments />} />
           <Route path="/appointments/book" element={<AppointmentBooking />} />
           <Route path="/staff" element={<Staff />} />
