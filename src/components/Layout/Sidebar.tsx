@@ -8,7 +8,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 
 const Sidebar = () => {
   const navigate = useNavigate();
-  const { isAdmin, isDoctor, isNurse } = useUserRole();
+  const { isAdmin, isDoctor, isReceptionist, isNurse } = useUserRole();
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -20,18 +20,20 @@ const Sidebar = () => {
     }
   };
 
+  // RBAC menu items based on role specifications
   const menuItems = [
-    { icon: Home, label: "Dashboard", path: "/", roles: ["admin", "doctor", "nurse"] },
-    { icon: Users, label: "Patients", path: "/patients", roles: ["admin", "doctor"] },
-    { icon: Calendar, label: "Appointments", path: "/appointments", roles: ["admin"] },
+    { icon: Home, label: "Dashboard", path: "/", roles: ["admin", "doctor", "receptionist", "nurse"] },
+    { icon: Users, label: "Patients", path: "/patients", roles: ["admin", "doctor", "receptionist", "nurse"] },
+    { icon: Calendar, label: "Appointments", path: "/appointments", roles: ["admin", "doctor", "receptionist"] },
     { icon: UserCog, label: "Doctors & Staff", path: "/staff", roles: ["admin"] },
-    { icon: BarChart3, label: "Reports", path: "/reports", roles: ["admin"] },
+    { icon: BarChart3, label: "Reports", path: "/reports", roles: ["admin", "doctor"] },
     { icon: Clock, label: "Shift Tracker", path: "/shift-tracker", roles: ["nurse"] },
   ];
 
   const filteredMenuItems = menuItems.filter(item => {
     if (isAdmin) return item.roles.includes("admin");
     if (isDoctor) return item.roles.includes("doctor");
+    if (isReceptionist) return item.roles.includes("receptionist");
     if (isNurse) return item.roles.includes("nurse");
     return false;
   });

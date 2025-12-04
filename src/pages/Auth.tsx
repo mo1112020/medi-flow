@@ -18,7 +18,7 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"admin" | "doctor" | "nurse">("doctor");
+  const [role, setRole] = useState<"admin" | "doctor" | "receptionist" | "nurse">("doctor");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -185,6 +185,7 @@ const Auth = () => {
                     <SelectContent>
                       <SelectItem value="admin">Admin</SelectItem>
                       <SelectItem value="doctor">Doctor</SelectItem>
+                      <SelectItem value="receptionist">Receptionist</SelectItem>
                       <SelectItem value="nurse">Nurse</SelectItem>
                     </SelectContent>
                   </Select>
