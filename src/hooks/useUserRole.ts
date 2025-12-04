@@ -30,5 +30,12 @@ export const useUserRole = () => {
     return () => subscription.unsubscribe();
   }, []);
 
-  return { role, loading, isAdmin: role === "admin", isDoctor: role === "doctor", isNurse: role === "nurse" };
+  return { 
+    role, 
+    loading, 
+    isAdmin: role === "admin", 
+    isDoctor: role === "doctor", 
+    isReceptionist: role === "receptionist",
+    isNurse: role === "nurse" 
+  };
 };
