@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_credentials: {
+        Row: {
+          created_at: string | null
+          id: string
+          password_hash: string
+          username: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          password_hash: string
+          username: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          password_hash?: string
+          username?: string
+        }
+        Relationships: []
+      }
       appointments: {
         Row: {
           appointment_date: string
@@ -278,6 +299,8 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          is_online: boolean | null
+          last_active_at: string | null
           phone: string | null
           updated_at: string
         }
@@ -287,6 +310,8 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          is_online?: boolean | null
+          last_active_at?: string | null
           phone?: string | null
           updated_at?: string
         }
@@ -296,6 +321,8 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          is_online?: boolean | null
+          last_active_at?: string | null
           phone?: string | null
           updated_at?: string
         }
@@ -303,21 +330,30 @@ export type Database = {
       }
       user_roles: {
         Row: {
+          approved_at: string | null
+          approved_by: string | null
           created_at: string
           id: string
           role: Database["public"]["Enums"]["app_role"]
+          status: string
           user_id: string
         }
         Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
           created_at?: string
           id?: string
           role: Database["public"]["Enums"]["app_role"]
+          status?: string
           user_id: string
         }
         Update: {
+          approved_at?: string | null
+          approved_by?: string | null
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          status?: string
           user_id?: string
         }
         Relationships: []
