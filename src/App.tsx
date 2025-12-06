@@ -16,6 +16,10 @@ import AppointmentBooking from "./pages/AppointmentBooking";
 import Staff from "./pages/Staff";
 import Reports from "./pages/Reports";
 import ShiftTracker from "./pages/ShiftTracker";
+import DoctorDashboard from "./pages/DoctorDashboard";
+import CreatePrescription from "./pages/CreatePrescription";
+import Prescriptions from "./pages/Prescriptions";
+import StaffNotificationPopup from "./components/StaffNotificationPopup";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -25,6 +29,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <StaffNotificationPopup />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -40,6 +45,9 @@ const App = () => (
           <Route path="/staff" element={<Staff />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/shift-tracker" element={<ShiftTracker />} />
+          <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
+          <Route path="/prescriptions/new" element={<CreatePrescription />} />
+          <Route path="/prescriptions" element={<Prescriptions />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
