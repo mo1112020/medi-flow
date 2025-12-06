@@ -57,18 +57,36 @@ serve(async (req) => {
       profiles: profilesMap.get(role.user_id) || null
     })) || [];
 
-    // Get all shifts for today
+    // Get all nurse shifts for today
     const today = new Date().toISOString().split("T")[0];
-    const { data: shifts, error: shiftsError } = await supabase
+    const { data: nurseShifts, error: nurseShiftsError } = await supabase
       .from("nurse_shifts")
       .select("*")
       .gte("start_time", `${today}T00:00:00`)
       .order("start_time", { ascending: false });
 
-    if (shiftsError) {
-      console.error("Error fetching shifts:", shiftsError);
-      throw shiftsError;
+    if (nurseShiftsError) {
+      console.error("Error fetching nurse shifts:", nurseShiftsError);
+      throw nurseShiftsError;
     }
+
+    // Get all receptionist shifts for today
+    const { data: receptionistShifts, error: receptionistShiftsError } = await supabase
+      .from("receptionist_shifts")
+      .select("*")
+      .gte("start_time", `${today}T00:00:00`)
+      .order("start_time", { ascending: false });
+
+    if (receptionistShiftsError) {
+      console.error("Error fetching receptionist shifts:", receptionistShiftsError);
+      throw receptionistShiftsError;
+    }
+
+    // Combine shifts with role info
+    const allShifts = [
+      ...(nurseShifts || []).map(s => ({ ...s, staff_id: s.nurse_id, role: 'nurse' })),
+      ...(receptionistShifts || []).map(s => ({ ...s, staff_id: s.receptionist_id, role: 'receptionist' }))
+    ].sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
 
     // Get summary stats
     const { count: totalPatients } = await supabase
@@ -89,21 +107,34 @@ serve(async (req) => {
       .select("*", { count: "exact", head: true })
       .eq("status", "pending");
 
+    // Count total staff (approved users)
+    const { count: totalStaff } = await supabase
+      .from("user_roles")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "approved");
+
+    // Count active shifts (ongoing)
+    const activeNurseShifts = nurseShifts?.filter(s => !s.end_time).length || 0;
+    const activeReceptionistShifts = receptionistShifts?.filter(s => !s.end_time).length || 0;
+    const activeShifts = activeNurseShifts + activeReceptionistShifts;
+
     console.log("Successfully fetched admin data:", {
       usersCount: usersWithProfiles.length,
-      shiftsCount: shifts?.length || 0,
-      stats: { totalPatients, totalDoctors, todayAppointments, pendingApprovals }
+      shiftsCount: allShifts.length,
+      stats: { totalPatients, totalDoctors, todayAppointments, pendingApprovals, totalStaff, activeShifts }
     });
 
     return new Response(
       JSON.stringify({
         users: usersWithProfiles,
-        shifts,
+        shifts: allShifts,
         stats: {
           totalPatients: totalPatients || 0,
           totalDoctors: totalDoctors || 0,
           todayAppointments: todayAppointments || 0,
           pendingApprovals: pendingApprovals || 0,
+          totalStaff: totalStaff || 0,
+          activeShifts: activeShifts || 0,
         },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
