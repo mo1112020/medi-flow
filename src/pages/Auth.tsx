@@ -18,7 +18,7 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"admin" | "doctor" | "receptionist" | "nurse">("doctor");
+  const [role, setRole] = useState<"doctor" | "receptionist" | "nurse">("doctor");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -27,16 +27,42 @@ const Auth = () => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session) {
-          navigate("/");
+          // Check if user is approved
+          setTimeout(async () => {
+            const { data: roleData } = await supabase
+              .from("user_roles")
+              .select("status")
+              .eq("user_id", session.user.id)
+              .single();
+            
+            if (roleData?.status === "pending") {
+              navigate("/pending-approval");
+            } else if (roleData?.status === "approved") {
+              navigate("/");
+            } else if (roleData?.status === "rejected") {
+              toast.error("Your account has been rejected. Please contact admin.");
+              await supabase.auth.signOut();
+            }
+          }, 0);
         }
       }
     );
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session) {
-        navigate("/");
+        const { data: roleData } = await supabase
+          .from("user_roles")
+          .select("status")
+          .eq("user_id", session.user.id)
+          .single();
+        
+        if (roleData?.status === "pending") {
+          navigate("/pending-approval");
+        } else if (roleData?.status === "approved") {
+          navigate("/");
+        }
       }
     });
 
@@ -183,19 +209,30 @@ const Auth = () => {
                       <SelectValue placeholder="Select your role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="admin">Admin</SelectItem>
                       <SelectItem value="doctor">Doctor</SelectItem>
                       <SelectItem value="receptionist">Receptionist</SelectItem>
                       <SelectItem value="nurse">Nurse</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  Your account requires admin approval before access.
+                </p>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? "Creating account..." : "Sign Up"}
                 </Button>
               </form>
             </TabsContent>
           </Tabs>
+          <div className="mt-4 text-center border-t pt-4">
+            <Button
+              variant="link"
+              onClick={() => navigate("/admin")}
+              className="text-muted-foreground text-sm"
+            >
+              Admin Login →
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

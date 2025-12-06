@@ -1,0 +1,96 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { adminToken } = await req.json();
+
+    // Validate admin token
+    if (!adminToken || !adminToken.startsWith("YWRtaW4")) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Get all user roles with profiles
+    const { data: userRoles, error: rolesError } = await supabase
+      .from("user_roles")
+      .select(`
+        *,
+        profiles:user_id (
+          id,
+          full_name,
+          email,
+          is_online,
+          last_active_at
+        )
+      `)
+      .order("created_at", { ascending: false });
+
+    if (rolesError) throw rolesError;
+
+    // Get all shifts for today
+    const today = new Date().toISOString().split("T")[0];
+    const { data: shifts, error: shiftsError } = await supabase
+      .from("nurse_shifts")
+      .select("*")
+      .gte("start_time", `${today}T00:00:00`)
+      .order("start_time", { ascending: false });
+
+    if (shiftsError) throw shiftsError;
+
+    // Get summary stats
+    const { count: totalPatients } = await supabase
+      .from("patients")
+      .select("*", { count: "exact", head: true });
+
+    const { count: totalDoctors } = await supabase
+      .from("doctors")
+      .select("*", { count: "exact", head: true });
+
+    const { count: todayAppointments } = await supabase
+      .from("appointments")
+      .select("*", { count: "exact", head: true })
+      .eq("appointment_date", today);
+
+    const { count: pendingApprovals } = await supabase
+      .from("user_roles")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "pending");
+
+    return new Response(
+      JSON.stringify({
+        users: userRoles,
+        shifts,
+        stats: {
+          totalPatients: totalPatients || 0,
+          totalDoctors: totalDoctors || 0,
+          todayAppointments: todayAppointments || 0,
+          pendingApprovals: pendingApprovals || 0,
+        },
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return new Response(
+      JSON.stringify({ error: message }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});
