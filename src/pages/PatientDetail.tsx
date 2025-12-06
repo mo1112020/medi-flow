@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import {
   Form,
   FormControl,
@@ -20,8 +22,10 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { ArrowLeft, Edit2, Save, X } from "lucide-react";
+import { ArrowLeft, Edit2, Save, X, Download, FileText, Activity } from "lucide-react";
 import { useUserRole } from "@/hooks/useUserRole";
+import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
 
 const patientFormSchema = z.object({
   full_name: z.string().min(1, "Full name is required").max(100),
@@ -45,10 +49,58 @@ const PatientDetail = () => {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const { isAdmin, isReceptionist, isNurse } = useUserRole();
+  const { isAdmin, isReceptionist, isNurse, isDoctor } = useUserRole();
 
   // Only admin, receptionist, and nurse can edit basic info
   const canEdit = isAdmin || isReceptionist || isNurse;
+
+  // Get patient vitals
+  const { data: patientVitals } = useQuery({
+    queryKey: ["patientVitals", id],
+    queryFn: async () => {
+      if (!id) return [];
+      const { data, error } = await supabase
+        .from("patient_vitals")
+        .select("*")
+        .eq("patient_id", id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!id,
+  });
+
+  // Get patient documents
+  const { data: patientDocuments } = useQuery({
+    queryKey: ["patientDocuments", id],
+    queryFn: async () => {
+      if (!id) return [];
+      const { data, error } = await supabase
+        .from("patient_documents")
+        .select("*")
+        .eq("patient_id", id)
+        .order("uploaded_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!id,
+  });
+
+  // Get patient prescriptions
+  const { data: patientPrescriptions } = useQuery({
+    queryKey: ["patientPrescriptions", id],
+    queryFn: async () => {
+      if (!id) return [];
+      const { data, error } = await supabase
+        .from("prescriptions")
+        .select(`*, doctors:doctor_id (full_name)`)
+        .eq("patient_id", id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!id,
+  });
 
   const form = useForm<PatientFormValues>({
     resolver: zodResolver(patientFormSchema),
@@ -185,6 +237,36 @@ const PatientDetail = () => {
               Edit Patient
             </Button>
           )}
+          <Button 
+            variant="outline" 
+            className="gap-2"
+            onClick={() => {
+              const printWindow = window.open("", "_blank");
+              if (!printWindow) return;
+              const values = form.getValues();
+              printWindow.document.write(`
+                <html><head><title>Patient Info - ${values.full_name}</title>
+                <style>body{font-family:Arial;padding:40px;max-width:800px;margin:0 auto}
+                h1{color:#2563eb}table{width:100%;border-collapse:collapse}
+                td{padding:8px;border-bottom:1px solid #ddd}td:first-child{font-weight:bold;width:30%}</style></head>
+                <body><h1>Patient Information</h1>
+                <table><tr><td>Name</td><td>${values.full_name}</td></tr>
+                <tr><td>Age</td><td>${values.age}</td></tr>
+                <tr><td>Gender</td><td>${values.gender}</td></tr>
+                <tr><td>Contact</td><td>${values.contact}</td></tr>
+                <tr><td>Email</td><td>${values.email || "N/A"}</td></tr>
+                <tr><td>Address</td><td>${values.address || "N/A"}</td></tr>
+                <tr><td>Medical History</td><td>${values.medical_history || "N/A"}</td></tr>
+                <tr><td>Allergies</td><td>${values.allergies || "N/A"}</td></tr>
+                <tr><td>Chronic Conditions</td><td>${values.chronic_conditions || "N/A"}</td></tr></table>
+                <script>window.print();</script></body></html>
+              `);
+              printWindow.document.close();
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Download Info
+          </Button>
         </div>
 
         <Card className="shadow-card">

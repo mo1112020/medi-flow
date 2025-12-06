@@ -1,4 +1,4 @@
-import { Home, Users, Calendar, UserCog, BarChart3, LogOut, Activity, Clock } from "lucide-react";
+import { Home, Users, Calendar, UserCog, BarChart3, LogOut, Activity, Clock, Stethoscope, FileText, Download } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,8 +23,11 @@ const Sidebar = () => {
   // RBAC menu items based on role specifications
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/", roles: ["admin", "doctor", "receptionist", "nurse"] },
+    { icon: Stethoscope, label: "Doctor Dashboard", path: "/doctor-dashboard", roles: ["doctor"] },
     { icon: Users, label: "Patients", path: "/patients", roles: ["admin", "doctor", "receptionist", "nurse"] },
     { icon: Calendar, label: "Appointments", path: "/appointments", roles: ["admin", "doctor", "receptionist"] },
+    { icon: FileText, label: "New Prescription", path: "/prescriptions/new", roles: ["doctor"] },
+    { icon: Download, label: "Prescriptions", path: "/prescriptions", roles: ["admin", "doctor", "receptionist"] },
     { icon: UserCog, label: "Doctors & Staff", path: "/staff", roles: ["admin"] },
     { icon: BarChart3, label: "Reports", path: "/reports", roles: ["admin", "doctor"] },
     { icon: Clock, label: "Shift Tracker", path: "/shift-tracker", roles: ["nurse"] },
