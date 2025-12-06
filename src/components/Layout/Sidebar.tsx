@@ -33,6 +33,7 @@ const Sidebar = () => {
     { icon: UserCog, label: "Doctors & Staff", path: "/staff", roles: ["admin"] },
     { icon: BarChart3, label: "Reports", path: "/reports", roles: ["admin"] },
     { icon: Clock, label: "Shift Tracker", path: "/shift-tracker", roles: ["nurse"] },
+    { icon: Clock, label: "Shift Tracker", path: "/receptionist-shift-tracker", roles: ["receptionist"] },
   ];
 
   const filteredMenuItems = menuItems.filter(item => {
