@@ -75,13 +75,18 @@ const AppointmentBooking = () => {
   const generateTimeSlots = async () => {
     if (!selectedDoctor || !selectedDate) return;
 
-    // Generate time slots from 9 AM to 5 PM
+    // Check if selected date is a weekend (Saturday = 6, Sunday = 0)
+    const dayOfWeek = selectedDate.getDay();
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      setTimeSlots([]);
+      return;
+    }
+
+    // Generate time slots from 10 AM to 5 PM (weekdays only)
     const slots: TimeSlot[] = [];
-    for (let hour = 9; hour < 17; hour++) {
-      for (let minute = 0; minute < 60; minute += 30) {
-        const timeString = `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}:00`;
-        slots.push({ time: timeString, available: true });
-      }
+    for (let hour = 10; hour < 17; hour++) {
+      const timeString = `${hour.toString().padStart(2, "0")}:00:00`;
+      slots.push({ time: timeString, available: true });
     }
 
     // Check existing appointments
@@ -244,7 +249,12 @@ const AppointmentBooking = () => {
                     mode="single"
                     selected={selectedDate}
                     onSelect={setSelectedDate}
-                    disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                    disabled={(date) => {
+                      const today = new Date(new Date().setHours(0, 0, 0, 0));
+                      const dayOfWeek = date.getDay();
+                      // Disable past dates and weekends (Saturday = 6, Sunday = 0)
+                      return date < today || dayOfWeek === 0 || dayOfWeek === 6;
+                    }}
                     className={cn("pointer-events-auto")}
                   />
                 </CardContent>
