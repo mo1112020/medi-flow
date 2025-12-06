@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Clock, Play, Square, CalendarIcon, TrendingUp, ArrowLeft } from "lucide-react";
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import { cn } from "@/lib/utils";
+import DashboardLayout from "@/components/Layout/DashboardLayout";
 
 const ShiftTracker = () => {
   const navigate = useNavigate();
@@ -161,19 +162,24 @@ const ShiftTracker = () => {
   };
 
   if (loading) {
-    return <div className="p-8">Loading...</div>;
+    return (
+      <DashboardLayout>
+        <div className="p-8">Loading...</div>
+      </DashboardLayout>
+    );
   }
 
   return (
-    <div className="p-8 space-y-6">
-      <Button
-        variant="ghost"
-        onClick={() => navigate("/")}
-        className="gap-2 mb-4"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Dashboard
-      </Button>
+    <DashboardLayout>
+      <div className="p-8 space-y-6">
+        <Button
+          variant="ghost"
+          onClick={() => navigate("/nurse-dashboard")}
+          className="gap-2 mb-4"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Dashboard
+        </Button>
       
       <div className="flex justify-between items-start">
         <div>
@@ -327,7 +333,8 @@ const ShiftTracker = () => {
           </CardContent>
         </Card>
       </div>
-    </div>
+      </div>
+    </DashboardLayout>
   );
 };
 
