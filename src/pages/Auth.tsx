@@ -21,28 +21,49 @@ const Auth = () => {
   const [role, setRole] = useState<"doctor" | "receptionist" | "nurse">("doctor");
   const navigate = useNavigate();
 
+  const redirectToDashboard = async (userId: string) => {
+    const { data: roleData } = await supabase
+      .from("user_roles")
+      .select("role, status")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!roleData) return;
+
+    if (roleData.status === "pending") {
+      navigate("/pending-approval");
+    } else if (roleData.status === "approved") {
+      // Redirect based on role
+      switch (roleData.role) {
+        case "doctor":
+          navigate("/doctor-dashboard");
+          break;
+        case "nurse":
+          navigate("/nurse-dashboard");
+          break;
+        case "receptionist":
+          navigate("/receptionist-dashboard");
+          break;
+        case "admin":
+          navigate("/admin/dashboard");
+          break;
+        default:
+          navigate("/");
+      }
+    } else if (roleData.status === "rejected") {
+      toast.error("Your account has been rejected. Please contact admin.");
+      await supabase.auth.signOut();
+    }
+  };
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session) {
-          // Check if user is approved
-          setTimeout(async () => {
-            const { data: roleData } = await supabase
-              .from("user_roles")
-              .select("status")
-              .eq("user_id", session.user.id)
-              .single();
-            
-            if (roleData?.status === "pending") {
-              navigate("/pending-approval");
-            } else if (roleData?.status === "approved") {
-              navigate("/");
-            } else if (roleData?.status === "rejected") {
-              toast.error("Your account has been rejected. Please contact admin.");
-              await supabase.auth.signOut();
-            }
+          setTimeout(() => {
+            redirectToDashboard(session.user.id);
           }, 0);
         }
       }
@@ -52,17 +73,7 @@ const Auth = () => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session) {
-        const { data: roleData } = await supabase
-          .from("user_roles")
-          .select("status")
-          .eq("user_id", session.user.id)
-          .single();
-        
-        if (roleData?.status === "pending") {
-          navigate("/pending-approval");
-        } else if (roleData?.status === "approved") {
-          navigate("/");
-        }
+        redirectToDashboard(session.user.id);
       }
     });
 
