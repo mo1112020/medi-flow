@@ -238,12 +238,12 @@ const DoctorDashboard = () => {
 
                 <div className="space-y-2">
                   <Label>Related Patient (Optional)</Label>
-                  <Select value={selectedPatientId} onValueChange={setSelectedPatientId}>
+                  <Select value={selectedPatientId} onValueChange={(v) => setSelectedPatientId(v === "none" ? "" : v)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select a patient" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">No patient</SelectItem>
+                      <SelectItem value="none">No patient</SelectItem>
                       {patients?.map((p) => (
                         <SelectItem key={p.id} value={p.id}>{p.full_name}</SelectItem>
                       ))}
