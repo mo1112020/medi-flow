@@ -39,7 +39,8 @@ interface UserRole {
 
 interface Shift {
   id: string;
-  nurse_id: string;
+  staff_id: string;
+  role: string;
   start_time: string;
   end_time: string | null;
 }
@@ -49,6 +50,8 @@ interface Stats {
   totalDoctors: number;
   todayAppointments: number;
   pendingApprovals: number;
+  totalStaff: number;
+  activeShifts: number;
 }
 
 const AdminDashboard = () => {
@@ -59,6 +62,8 @@ const AdminDashboard = () => {
     totalDoctors: 0,
     todayAppointments: 0,
     pendingApprovals: 0,
+    totalStaff: 0,
+    activeShifts: 0,
   });
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -179,7 +184,7 @@ const AdminDashboard = () => {
   };
 
   const isUserOnShift = (userId: string) => {
-    return shifts.some((s) => s.nurse_id === userId && !s.end_time);
+    return shifts.some((s) => s.staff_id === userId && !s.end_time);
   };
 
   if (loading) {
@@ -414,7 +419,7 @@ const AdminDashboard = () => {
                 ) : (
                   <div className="space-y-3">
                     {shifts.map((shift) => {
-                      const user = users.find((u) => u.user_id === shift.nurse_id);
+                      const user = users.find((u) => u.user_id === shift.staff_id);
                       const startTime = new Date(shift.start_time);
                       const endTime = shift.end_time ? new Date(shift.end_time) : null;
                       const isActive = !shift.end_time;
@@ -438,7 +443,12 @@ const AdminDashboard = () => {
                               )}
                             </div>
                             <div>
-                              <p className="font-medium">{user?.profiles?.full_name || "Unknown"}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="font-medium">{user?.profiles?.full_name || "Unknown"}</p>
+                                <Badge variant="outline" className={getRoleBadgeColor(shift.role)}>
+                                  {shift.role}
+                                </Badge>
+                              </div>
                               <p className="text-sm text-muted-foreground">
                                 Started: {startTime.toLocaleTimeString()}
                               </p>
