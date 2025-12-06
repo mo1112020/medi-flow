@@ -27,22 +27,35 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Get all user roles with profiles
+    // Get all user roles
     const { data: userRoles, error: rolesError } = await supabase
       .from("user_roles")
-      .select(`
-        *,
-        profiles:user_id (
-          id,
-          full_name,
-          email,
-          is_online,
-          last_active_at
-        )
-      `)
+      .select("*")
       .order("created_at", { ascending: false });
 
-    if (rolesError) throw rolesError;
+    if (rolesError) {
+      console.error("Error fetching user roles:", rolesError);
+      throw rolesError;
+    }
+
+    // Get all profiles
+    const { data: profiles, error: profilesError } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, is_online, last_active_at");
+
+    if (profilesError) {
+      console.error("Error fetching profiles:", profilesError);
+      throw profilesError;
+    }
+
+    // Map profiles by user_id for easy lookup
+    const profilesMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+    // Combine user roles with profiles
+    const usersWithProfiles = userRoles?.map(role => ({
+      ...role,
+      profiles: profilesMap.get(role.user_id) || null
+    })) || [];
 
     // Get all shifts for today
     const today = new Date().toISOString().split("T")[0];
@@ -52,7 +65,10 @@ serve(async (req) => {
       .gte("start_time", `${today}T00:00:00`)
       .order("start_time", { ascending: false });
 
-    if (shiftsError) throw shiftsError;
+    if (shiftsError) {
+      console.error("Error fetching shifts:", shiftsError);
+      throw shiftsError;
+    }
 
     // Get summary stats
     const { count: totalPatients } = await supabase
@@ -73,9 +89,15 @@ serve(async (req) => {
       .select("*", { count: "exact", head: true })
       .eq("status", "pending");
 
+    console.log("Successfully fetched admin data:", {
+      usersCount: usersWithProfiles.length,
+      shiftsCount: shifts?.length || 0,
+      stats: { totalPatients, totalDoctors, todayAppointments, pendingApprovals }
+    });
+
     return new Response(
       JSON.stringify({
-        users: userRoles,
+        users: usersWithProfiles,
         shifts,
         stats: {
           totalPatients: totalPatients || 0,
@@ -87,6 +109,7 @@ serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: unknown) {
+    console.error("Admin get users error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
     return new Response(
       JSON.stringify({ error: message }),
