@@ -310,6 +310,9 @@ export type Database = {
           gender: Database["public"]["Enums"]["gender"]
           id: string
           medical_history: string | null
+          payment_confirmed_at: string | null
+          payment_confirmed_by: string | null
+          payment_status: string
           updated_at: string
         }
         Insert: {
@@ -324,6 +327,9 @@ export type Database = {
           gender: Database["public"]["Enums"]["gender"]
           id?: string
           medical_history?: string | null
+          payment_confirmed_at?: string | null
+          payment_confirmed_by?: string | null
+          payment_status?: string
           updated_at?: string
         }
         Update: {
@@ -338,6 +344,9 @@ export type Database = {
           gender?: Database["public"]["Enums"]["gender"]
           id?: string
           medical_history?: string | null
+          payment_confirmed_at?: string | null
+          payment_confirmed_by?: string | null
+          payment_status?: string
           updated_at?: string
         }
         Relationships: []

@@ -18,6 +18,7 @@ import Reports from "./pages/Reports";
 import ShiftTracker from "./pages/ShiftTracker";
 import DoctorDashboard from "./pages/DoctorDashboard";
 import NurseDashboard from "./pages/NurseDashboard";
+import ReceptionistDashboard from "./pages/ReceptionistDashboard";
 import CreatePrescription from "./pages/CreatePrescription";
 import Prescriptions from "./pages/Prescriptions";
 import StaffNotificationPopup from "./components/StaffNotificationPopup";
@@ -42,12 +43,14 @@ const App = () => (
           <Route path="/patients/new" element={<PatientForm />} />
           <Route path="/patients/:id" element={<PatientDetail />} />
           <Route path="/appointments" element={<Appointments />} />
+          <Route path="/appointments/new" element={<AppointmentBooking />} />
           <Route path="/appointments/book" element={<AppointmentBooking />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/shift-tracker" element={<ShiftTracker />} />
           <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
           <Route path="/nurse-dashboard" element={<NurseDashboard />} />
+          <Route path="/receptionist-dashboard" element={<ReceptionistDashboard />} />
           <Route path="/prescriptions/new" element={<CreatePrescription />} />
           <Route path="/prescriptions" element={<Prescriptions />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
