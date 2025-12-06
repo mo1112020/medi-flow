@@ -22,13 +22,14 @@ const Sidebar = () => {
 
   // RBAC menu items based on role specifications
   const menuItems = [
-    { icon: Home, label: "Dashboard", path: "/", roles: ["admin", "receptionist"] },
+    { icon: Home, label: "Dashboard", path: "/", roles: ["admin"] },
     { icon: Stethoscope, label: "Doctor Dashboard", path: "/doctor-dashboard", roles: ["doctor"] },
     { icon: Home, label: "Nurse Dashboard", path: "/nurse-dashboard", roles: ["nurse"] },
+    { icon: Home, label: "Receptionist Dashboard", path: "/receptionist-dashboard", roles: ["receptionist"] },
     { icon: Users, label: "Patients", path: "/patients", roles: ["admin", "doctor", "receptionist", "nurse"] },
     { icon: Calendar, label: "Appointments", path: "/appointments", roles: ["admin", "receptionist"] },
     { icon: FileText, label: "New Prescription", path: "/prescriptions/new", roles: ["doctor"] },
-    { icon: Download, label: "Prescriptions", path: "/prescriptions", roles: ["admin", "doctor", "receptionist"] },
+    { icon: Download, label: "Prescriptions", path: "/prescriptions", roles: ["admin", "doctor"] },
     { icon: UserCog, label: "Doctors & Staff", path: "/staff", roles: ["admin"] },
     { icon: BarChart3, label: "Reports", path: "/reports", roles: ["admin"] },
     { icon: Clock, label: "Shift Tracker", path: "/shift-tracker", roles: ["nurse"] },
