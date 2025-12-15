@@ -54,9 +54,29 @@ interface Doctor {
   user_id: string | null;
 }
 
+interface Nurse {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  specialization: string | null;
+}
+
+interface Receptionist {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  desk_location: string | null;
+}
+
 interface Stats {
   totalPatients: number;
   totalDoctors: number;
+  totalNurses: number;
+  totalReceptionists: number;
   todayAppointments: number;
   pendingApprovals: number;
   totalStaff: number;
@@ -67,9 +87,13 @@ const AdminDashboard = () => {
   const [users, setUsers] = useState<UserRole[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [nurses, setNurses] = useState<Nurse[]>([]);
+  const [receptionists, setReceptionists] = useState<Receptionist[]>([]);
   const [stats, setStats] = useState<Stats>({
     totalPatients: 0,
     totalDoctors: 0,
+    totalNurses: 0,
+    totalReceptionists: 0,
     todayAppointments: 0,
     pendingApprovals: 0,
     totalStaff: 0,
@@ -103,6 +127,8 @@ const AdminDashboard = () => {
       setShifts(data.shifts || []);
       setStats(data.stats);
       setDoctors(data.doctors || []);
+      setNurses(data.nurses || []);
+      setReceptionists(data.receptionists || []);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -168,8 +194,6 @@ const AdminDashboard = () => {
 
   const pendingUsers = users.filter((u) => u.status === "pending");
   const approvedUsers = users.filter((u) => u.status === "approved");
-  const approvedNurses = approvedUsers.filter((u) => u.role === "nurse");
-  const approvedReceptionists = approvedUsers.filter((u) => u.role === "receptionist");
   const rejectedUsers = users.filter((u) => u.status === "rejected");
 
   const getRoleBadgeColor = (role: string) => {
@@ -422,45 +446,48 @@ const AdminDashboard = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-green-500" />
-                  Nurses ({approvedNurses.length})
+                  Nurses ({nurses.length})
                 </CardTitle>
-                <CardDescription>All approved nurses</CardDescription>
+                <CardDescription>All registered nurses</CardDescription>
               </CardHeader>
               <CardContent>
-                {approvedNurses.length === 0 ? (
+                {nurses.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
                     <UserCheck className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No approved nurses</p>
+                    <p>No nurses registered</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {approvedNurses.map((user) => (
+                    {nurses.map((nurse) => (
                       <div
-                        key={user.id}
+                        key={nurse.id}
                         className="flex items-center justify-between p-4 rounded-lg border bg-card"
                       >
                         <div className="flex items-center gap-4">
                           <div className="relative">
                             <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
                               <span className="text-sm font-medium text-green-600">
-                                {user.profiles?.full_name?.charAt(0) || "?"}
+                                {nurse.full_name?.charAt(0) || "?"}
                               </span>
                             </div>
-                            {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                            {isUserOnShift(nurse.user_id) && (
                               <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
                             )}
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
-                              {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                              <p className="font-medium">{nurse.full_name}</p>
+                              {isUserOnShift(nurse.user_id) && (
                                 <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
                                   <Activity className="w-3 h-3 mr-1" />
-                                  Online
+                                  On Shift
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
+                            <p className="text-sm text-muted-foreground">{nurse.email}</p>
+                            {nurse.specialization && (
+                              <p className="text-xs text-muted-foreground">{nurse.specialization}</p>
+                            )}
                           </div>
                         </div>
                         <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
@@ -480,45 +507,48 @@ const AdminDashboard = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Users className="w-5 h-5 text-purple-500" />
-                  Receptionists ({approvedReceptionists.length})
+                  Receptionists ({receptionists.length})
                 </CardTitle>
-                <CardDescription>All approved receptionists</CardDescription>
+                <CardDescription>All registered receptionists</CardDescription>
               </CardHeader>
               <CardContent>
-                {approvedReceptionists.length === 0 ? (
+                {receptionists.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
                     <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No approved receptionists</p>
+                    <p>No receptionists registered</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {approvedReceptionists.map((user) => (
+                    {receptionists.map((receptionist) => (
                       <div
-                        key={user.id}
+                        key={receptionist.id}
                         className="flex items-center justify-between p-4 rounded-lg border bg-card"
                       >
                         <div className="flex items-center gap-4">
                           <div className="relative">
                             <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center">
                               <span className="text-sm font-medium text-purple-600">
-                                {user.profiles?.full_name?.charAt(0) || "?"}
+                                {receptionist.full_name?.charAt(0) || "?"}
                               </span>
                             </div>
-                            {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                            {isUserOnShift(receptionist.user_id) && (
                               <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
                             )}
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
-                              {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                              <p className="font-medium">{receptionist.full_name}</p>
+                              {isUserOnShift(receptionist.user_id) && (
                                 <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
                                   <Activity className="w-3 h-3 mr-1" />
-                                  Online
+                                  On Shift
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
+                            <p className="text-sm text-muted-foreground">{receptionist.email}</p>
+                            {receptionist.desk_location && (
+                              <p className="text-xs text-muted-foreground">Desk: {receptionist.desk_location}</p>
+                            )}
                           </div>
                         </div>
                         <Badge variant="outline" className="bg-purple-500/10 text-purple-500 border-purple-500/20">
