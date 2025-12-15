@@ -138,19 +138,38 @@ const DoctorDashboard = () => {
 
   // Get received notes/requests (from receptionist/nurse to doctor)
   const { data: receivedNotes } = useQuery({
-    queryKey: ["doctorReceivedNotes"],
+    queryKey: ["doctorReceivedNotes", currentUser?.id],
+    enabled: !!currentUser?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: notes, error } = await supabase
         .from("staff_requests")
-        .select(`
-          *,
-          profiles:from_user_id (full_name)
-        `)
+        .select("*")
         .eq("to_role", "doctor")
         .order("created_at", { ascending: false })
         .limit(20);
+
       if (error) throw error;
-      return data || [];
+
+      const fromIds = Array.from(
+        new Set((notes ?? []).map((n: any) => n.from_user_id).filter(Boolean))
+      ) as string[];
+
+      const fromNameById = new Map<string, string>();
+      if (fromIds.length) {
+        const { data: profiles, error: profilesError } = await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", fromIds);
+        if (profilesError) throw profilesError;
+        (profiles ?? []).forEach((p: any) => {
+          fromNameById.set(p.id, p.full_name);
+        });
+      }
+
+      return (notes ?? []).map((n: any) => ({
+        ...n,
+        from_full_name: fromNameById.get(n.from_user_id) ?? null,
+      }));
     },
   });
 
@@ -412,7 +431,7 @@ const DoctorDashboard = () => {
                       <div 
                         key={note.id} 
                         className={`p-4 border rounded-lg ${
-                          note.status === "pending" ? "border-yellow-500 bg-yellow-50 dark:bg-yellow-950/20" : ""
+                          note.status === "pending" ? "border-primary/30 bg-primary/5" : ""
                         }`}
                       >
                         <div className="flex items-center justify-between mb-2">
@@ -422,7 +441,7 @@ const DoctorDashboard = () => {
                             </Badge>
                             <Badge variant="outline">{note.request_type}</Badge>
                             <span className="text-sm text-muted-foreground">
-                              from {note.profiles?.full_name || "Staff"}
+                              from {note.from_full_name || "Staff"}
                             </span>
                           </div>
                           <Badge variant={note.status === "completed" ? "default" : "outline"}>
