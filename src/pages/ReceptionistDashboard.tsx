@@ -146,9 +146,13 @@ const ReceptionistDashboard = () => {
       setSelectedDoctor("");
       toast.success("Note sent to doctor successfully");
     },
-    onError: (error) => {
+    onError: (error: any) => {
       console.error("Failed to send note", error);
-      toast.error(error instanceof Error ? error.message : "Failed to send note");
+      const msg = typeof error?.message === "string" ? error.message : "Failed to send note";
+      const code = typeof error?.code === "string" ? ` (${error.code})` : "";
+      const details = typeof error?.details === "string" ? error.details : "";
+      const hint = typeof error?.hint === "string" ? error.hint : "";
+      toast.error([`${msg}${code}`, details, hint].filter(Boolean).join(" — "));
     },
   });
 
