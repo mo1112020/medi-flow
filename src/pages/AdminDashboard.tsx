@@ -92,25 +92,17 @@ const AdminDashboard = () => {
     try {
       const adminToken = localStorage.getItem("adminToken");
       
-      // Fetch admin data from edge function
+      // Fetch admin data from edge function (includes doctors)
       const { data, error } = await supabase.functions.invoke("admin-get-users", {
         body: { adminToken },
       });
 
       if (error) throw error;
 
-      // Fetch doctors directly from database
-      const { data: doctorsData, error: doctorsError } = await supabase
-        .from("doctors")
-        .select("id, full_name, specialty, email, contact, user_id")
-        .order("full_name");
-      
-      if (doctorsError) throw doctorsError;
-
       setUsers(data.users || []);
       setShifts(data.shifts || []);
       setStats(data.stats);
-      setDoctors(doctorsData || []);
+      setDoctors(data.doctors || []);
     } catch (error: any) {
       toast({
         title: "Error",
