@@ -88,14 +88,23 @@ serve(async (req) => {
       ...(receptionistShifts || []).map(s => ({ ...s, staff_id: s.receptionist_id, role: 'receptionist' }))
     ].sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
 
+    // Get all doctors
+    const { data: doctorsList, error: doctorsError } = await supabase
+      .from("doctors")
+      .select("id, full_name, specialty, email, contact, user_id")
+      .order("full_name");
+
+    if (doctorsError) {
+      console.error("Error fetching doctors:", doctorsError);
+      throw doctorsError;
+    }
+
     // Get summary stats
     const { count: totalPatients } = await supabase
       .from("patients")
       .select("*", { count: "exact", head: true });
 
-    const { count: totalDoctors } = await supabase
-      .from("doctors")
-      .select("*", { count: "exact", head: true });
+    const totalDoctors = doctorsList?.length || 0;
 
     const { count: todayAppointments } = await supabase
       .from("appointments")
@@ -121,6 +130,7 @@ serve(async (req) => {
     console.log("Successfully fetched admin data:", {
       usersCount: usersWithProfiles.length,
       shiftsCount: allShifts.length,
+      doctorsCount: totalDoctors,
       stats: { totalPatients, totalDoctors, todayAppointments, pendingApprovals, totalStaff, activeShifts }
     });
 
@@ -128,9 +138,10 @@ serve(async (req) => {
       JSON.stringify({
         users: usersWithProfiles,
         shifts: allShifts,
+        doctors: doctorsList || [],
         stats: {
           totalPatients: totalPatients || 0,
-          totalDoctors: totalDoctors || 0,
+          totalDoctors: totalDoctors,
           todayAppointments: todayAppointments || 0,
           pendingApprovals: pendingApprovals || 0,
           totalStaff: totalStaff || 0,
