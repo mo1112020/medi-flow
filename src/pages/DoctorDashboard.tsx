@@ -160,8 +160,13 @@ const DoctorDashboard = () => {
       setRequestPriority("normal");
       queryClient.invalidateQueries({ queryKey: ["doctorSentRequests"] });
     },
-    onError: (error) => {
-      toast.error("Failed to send request: " + error.message);
+    onError: (error: any) => {
+      console.error("Failed to send request", error);
+      const msg = typeof error?.message === "string" ? error.message : "Failed to send request";
+      const code = typeof error?.code === "string" ? ` (${error.code})` : "";
+      const details = typeof error?.details === "string" ? error.details : "";
+      const hint = typeof error?.hint === "string" ? error.hint : "";
+      toast.error([`${msg}${code}`, details, hint].filter(Boolean).join(" — "));
     },
   });
 
