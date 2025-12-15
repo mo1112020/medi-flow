@@ -136,6 +136,24 @@ const DoctorDashboard = () => {
     enabled: !!currentUser?.id,
   });
 
+  // Get received notes/requests (from receptionist/nurse to doctor)
+  const { data: receivedNotes } = useQuery({
+    queryKey: ["doctorReceivedNotes"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("staff_requests")
+        .select(`
+          *,
+          profiles:from_user_id (full_name)
+        `)
+        .eq("to_role", "doctor")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
   // Send request mutation
   const sendRequest = useMutation({
     mutationFn: async () => {
@@ -292,12 +310,12 @@ const DoctorDashboard = () => {
 
           <Card className="shadow-card">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Pending Requests</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Inbox Notes</CardTitle>
               <Bell className="h-5 w-5 text-yellow-500" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">
-                {sentRequests?.filter(r => r.status === "pending").length || 0}
+                {receivedNotes?.filter(r => r.status === "pending").length || 0}
               </div>
             </CardContent>
           </Card>
@@ -325,8 +343,9 @@ const DoctorDashboard = () => {
 
         {/* Main Content Tabs */}
         <Tabs defaultValue="appointments" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="appointments">Today's Appointments</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="appointments">Appointments</TabsTrigger>
+            <TabsTrigger value="inbox">Inbox</TabsTrigger>
             <TabsTrigger value="vitals">Test Results</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
             <TabsTrigger value="requests">My Requests</TabsTrigger>
@@ -367,6 +386,53 @@ const DoctorDashboard = () => {
                           </div>
                         </div>
                         <Badge className={getStatusColor(apt.status)}>{apt.status}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Inbox - Notes from Receptionist/Nurse */}
+          <TabsContent value="inbox">
+            <Card className="shadow-card">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Bell className="h-5 w-5" />
+                  Inbox - Notes from Staff
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {receivedNotes?.length === 0 ? (
+                  <p className="text-muted-foreground">No notes received yet.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {receivedNotes?.map((note: any) => (
+                      <div 
+                        key={note.id} 
+                        className={`p-4 border rounded-lg ${
+                          note.status === "pending" ? "border-yellow-500 bg-yellow-50 dark:bg-yellow-950/20" : ""
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <Badge variant={note.priority === "urgent" ? "destructive" : "secondary"}>
+                              {note.priority}
+                            </Badge>
+                            <Badge variant="outline">{note.request_type}</Badge>
+                            <span className="text-sm text-muted-foreground">
+                              from {note.profiles?.full_name || "Staff"}
+                            </span>
+                          </div>
+                          <Badge variant={note.status === "completed" ? "default" : "outline"}>
+                            {note.status}
+                          </Badge>
+                        </div>
+                        <p className="text-sm">{note.message}</p>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          {format(new Date(note.created_at), "MMM d, yyyy h:mm a")}
+                        </p>
                       </div>
                     ))}
                   </div>
