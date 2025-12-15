@@ -99,12 +99,36 @@ serve(async (req) => {
       throw doctorsError;
     }
 
+    // Get all nurse profiles
+    const { data: nursesList, error: nursesError } = await supabase
+      .from("nurse_profiles")
+      .select("id, user_id, full_name, email, phone, specialization")
+      .order("full_name");
+
+    if (nursesError) {
+      console.error("Error fetching nurses:", nursesError);
+      throw nursesError;
+    }
+
+    // Get all receptionist profiles
+    const { data: receptionistsList, error: receptionistsError } = await supabase
+      .from("receptionist_profiles")
+      .select("id, user_id, full_name, email, phone, desk_location")
+      .order("full_name");
+
+    if (receptionistsError) {
+      console.error("Error fetching receptionists:", receptionistsError);
+      throw receptionistsError;
+    }
+
     // Get summary stats
     const { count: totalPatients } = await supabase
       .from("patients")
       .select("*", { count: "exact", head: true });
 
     const totalDoctors = doctorsList?.length || 0;
+    const totalNurses = nursesList?.length || 0;
+    const totalReceptionists = receptionistsList?.length || 0;
 
     const { count: todayAppointments } = await supabase
       .from("appointments")
@@ -116,11 +140,8 @@ serve(async (req) => {
       .select("*", { count: "exact", head: true })
       .eq("status", "pending");
 
-    // Count total staff (approved users)
-    const { count: totalStaff } = await supabase
-      .from("user_roles")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "approved");
+    // Count total staff (doctors + nurses + receptionists)
+    const totalStaff = totalDoctors + totalNurses + totalReceptionists;
 
     // Count active shifts (ongoing)
     const activeNurseShifts = nurseShifts?.filter(s => !s.end_time).length || 0;
@@ -131,6 +152,8 @@ serve(async (req) => {
       usersCount: usersWithProfiles.length,
       shiftsCount: allShifts.length,
       doctorsCount: totalDoctors,
+      nursesCount: totalNurses,
+      receptionistsCount: totalReceptionists,
       stats: { totalPatients, totalDoctors, todayAppointments, pendingApprovals, totalStaff, activeShifts }
     });
 
@@ -139,13 +162,17 @@ serve(async (req) => {
         users: usersWithProfiles,
         shifts: allShifts,
         doctors: doctorsList || [],
+        nurses: nursesList || [],
+        receptionists: receptionistsList || [],
         stats: {
           totalPatients: totalPatients || 0,
           totalDoctors: totalDoctors,
+          totalNurses: totalNurses,
+          totalReceptionists: totalReceptionists,
           todayAppointments: todayAppointments || 0,
           pendingApprovals: pendingApprovals || 0,
-          totalStaff: totalStaff || 0,
-          activeShifts: activeShifts || 0,
+          totalStaff: totalStaff,
+          activeShifts: activeShifts,
         },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
