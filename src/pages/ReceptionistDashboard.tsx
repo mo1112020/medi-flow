@@ -127,7 +127,7 @@ const ReceptionistDashboard = () => {
 
   // Send note to doctor mutation
   const sendNoteMutation = useMutation({
-    mutationFn: async ({ doctorUserId: _doctorUserId, message }: { doctorUserId: string; message: string }) => {
+    mutationFn: async ({ doctorUserId, message }: { doctorUserId: string; message: string }) => {
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
       if (!data.user?.id) throw new Error("You must be logged in to send a note");
@@ -135,6 +135,7 @@ const ReceptionistDashboard = () => {
       const { error } = await supabase.from("staff_requests").insert({
         from_user_id: data.user.id,
         to_role: "doctor",
+        to_user_id: doctorUserId,
         request_type: "note",
         message: message.trim(),
         priority: "normal",

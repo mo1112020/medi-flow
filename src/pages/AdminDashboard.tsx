@@ -45,6 +45,15 @@ interface Shift {
   end_time: string | null;
 }
 
+interface Doctor {
+  id: string;
+  full_name: string;
+  specialty: string;
+  email: string | null;
+  contact: string | null;
+  user_id: string | null;
+}
+
 interface Stats {
   totalPatients: number;
   totalDoctors: number;
@@ -57,6 +66,7 @@ interface Stats {
 const AdminDashboard = () => {
   const [users, setUsers] = useState<UserRole[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [stats, setStats] = useState<Stats>({
     totalPatients: 0,
     totalDoctors: 0,
@@ -81,15 +91,26 @@ const AdminDashboard = () => {
   const fetchData = async () => {
     try {
       const adminToken = localStorage.getItem("adminToken");
+      
+      // Fetch admin data from edge function
       const { data, error } = await supabase.functions.invoke("admin-get-users", {
         body: { adminToken },
       });
 
       if (error) throw error;
 
+      // Fetch doctors directly from database
+      const { data: doctorsData, error: doctorsError } = await supabase
+        .from("doctors")
+        .select("id, full_name, specialty, email, contact, user_id")
+        .order("full_name");
+      
+      if (doctorsError) throw doctorsError;
+
       setUsers(data.users || []);
       setShifts(data.shifts || []);
       setStats(data.stats);
+      setDoctors(doctorsData || []);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -155,6 +176,8 @@ const AdminDashboard = () => {
 
   const pendingUsers = users.filter((u) => u.status === "pending");
   const approvedUsers = users.filter((u) => u.status === "approved");
+  const approvedNurses = approvedUsers.filter((u) => u.role === "nurse");
+  const approvedReceptionists = approvedUsers.filter((u) => u.role === "receptionist");
   const rejectedUsers = users.filter((u) => u.status === "rejected");
 
   const getRoleBadgeColor = (role: string) => {
@@ -245,10 +268,10 @@ const AdminDashboard = () => {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Today's Appointments</p>
-                  <p className="text-2xl font-bold">{stats.todayAppointments}</p>
+                  <p className="text-sm text-muted-foreground">Total Staff</p>
+                  <p className="text-2xl font-bold">{stats.totalStaff}</p>
                 </div>
-                <Calendar className="w-8 h-8 text-purple-500" />
+                <Users className="w-8 h-8 text-purple-500" />
               </div>
             </CardContent>
           </Card>
@@ -267,22 +290,26 @@ const AdminDashboard = () => {
 
         {/* Main Content */}
         <Tabs defaultValue="pending" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-grid">
+          <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid">
             <TabsTrigger value="pending" className="gap-2">
               <AlertCircle className="w-4 h-4" />
               Pending ({pendingUsers.length})
             </TabsTrigger>
-            <TabsTrigger value="approved" className="gap-2">
+            <TabsTrigger value="doctors" className="gap-2">
+              <Stethoscope className="w-4 h-4" />
+              Doctors
+            </TabsTrigger>
+            <TabsTrigger value="nurses" className="gap-2">
               <UserCheck className="w-4 h-4" />
-              Approved ({approvedUsers.length})
+              Nurses
+            </TabsTrigger>
+            <TabsTrigger value="receptionists" className="gap-2">
+              <Users className="w-4 h-4" />
+              Receptionists
             </TabsTrigger>
             <TabsTrigger value="shifts" className="gap-2">
               <Clock className="w-4 h-4" />
               Shifts
-            </TabsTrigger>
-            <TabsTrigger value="all" className="gap-2">
-              <Users className="w-4 h-4" />
-              All Staff
             </TabsTrigger>
           </TabsList>
 
@@ -349,53 +376,166 @@ const AdminDashboard = () => {
             </Card>
           </TabsContent>
 
-          {/* Approved Users */}
-          <TabsContent value="approved" className="space-y-4">
+          {/* Doctors */}
+          <TabsContent value="doctors" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Stethoscope className="w-5 h-5 text-blue-500" />
+                  Doctors ({doctors.length})
+                </CardTitle>
+                <CardDescription>All registered doctors in the clinic</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {doctors.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Stethoscope className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No doctors registered</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {doctors.map((doctor) => (
+                      <div
+                        key={doctor.id}
+                        className="flex items-center justify-between p-4 rounded-lg border bg-card"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center">
+                            <span className="text-sm font-medium text-blue-600">
+                              {doctor.full_name?.charAt(0) || "?"}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="font-medium">Dr. {doctor.full_name}</p>
+                            <p className="text-sm text-muted-foreground">{doctor.specialty}</p>
+                            {doctor.email && (
+                              <p className="text-xs text-muted-foreground">{doctor.email}</p>
+                            )}
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">
+                          Doctor
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Nurses */}
+          <TabsContent value="nurses" className="space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-green-500" />
-                  Approved Staff
+                  Nurses ({approvedNurses.length})
                 </CardTitle>
-                <CardDescription>All approved staff members</CardDescription>
+                <CardDescription>All approved nurses</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {approvedUsers.map((user) => (
-                    <div
-                      key={user.id}
-                      className="flex items-center justify-between p-4 rounded-lg border bg-card"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="relative">
-                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-medium">
-                              {user.profiles?.full_name?.charAt(0) || "?"}
-                            </span>
-                          </div>
-                          {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
-                            <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
-                          )}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
+                {approvedNurses.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <UserCheck className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No approved nurses</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {approvedNurses.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between p-4 rounded-lg border bg-card"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="relative">
+                            <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
+                              <span className="text-sm font-medium text-green-600">
+                                {user.profiles?.full_name?.charAt(0) || "?"}
+                              </span>
+                            </div>
                             {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
-                              <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
-                                <Activity className="w-3 h-3 mr-1" />
-                                Online
-                              </Badge>
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
                             )}
                           </div>
-                          <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
+                              {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                                <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
+                                  <Activity className="w-3 h-3 mr-1" />
+                                  Online
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
+                          </div>
                         </div>
+                        <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
+                          Nurse
+                        </Badge>
                       </div>
-                      <Badge variant="outline" className={getRoleBadgeColor(user.role)}>
-                        {user.role}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Receptionists */}
+          <TabsContent value="receptionists" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-purple-500" />
+                  Receptionists ({approvedReceptionists.length})
+                </CardTitle>
+                <CardDescription>All approved receptionists</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {approvedReceptionists.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                    <p>No approved receptionists</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {approvedReceptionists.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between p-4 rounded-lg border bg-card"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="relative">
+                            <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center">
+                              <span className="text-sm font-medium text-purple-600">
+                                {user.profiles?.full_name?.charAt(0) || "?"}
+                              </span>
+                            </div>
+                            {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
+                              {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
+                                <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
+                                  <Activity className="w-3 h-3 mr-1" />
+                                  Online
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="bg-purple-500/10 text-purple-500 border-purple-500/20">
+                          Receptionist
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -479,52 +619,6 @@ const AdminDashboard = () => {
                     })}
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* All Staff */}
-          <TabsContent value="all" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="w-5 h-5" />
-                  All Staff Members
-                </CardTitle>
-                <CardDescription>Complete list of all registered staff</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {users.map((user) => (
-                    <div
-                      key={user.id}
-                      className="flex items-center justify-between p-4 rounded-lg border bg-card"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="relative">
-                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-medium">
-                              {user.profiles?.full_name?.charAt(0) || "?"}
-                            </span>
-                          </div>
-                          {(user.profiles?.is_online || isUserOnShift(user.user_id)) && (
-                            <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
-                          <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={getRoleBadgeColor(user.role)}>
-                          {user.role}
-                        </Badge>
-                        {getStatusBadge(user.status)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </CardContent>
             </Card>
           </TabsContent>
