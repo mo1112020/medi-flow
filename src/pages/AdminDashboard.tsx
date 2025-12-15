@@ -257,7 +257,7 @@ const AdminDashboard = () => {
 
       <main className="container mx-auto px-4 py-6 space-y-6">
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-3 gap-4">
           <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -266,17 +266,6 @@ const AdminDashboard = () => {
                   <p className="text-2xl font-bold">{stats.totalPatients}</p>
                 </div>
                 <Users className="w-8 h-8 text-blue-500" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-green-500/10 to-transparent border-green-500/20">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Active Doctors</p>
-                  <p className="text-2xl font-bold">{stats.totalDoctors}</p>
-                </div>
-                <Stethoscope className="w-8 h-8 text-green-500" />
               </div>
             </CardContent>
           </Card>
