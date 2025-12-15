@@ -476,6 +476,7 @@ export type Database = {
           request_type: string
           status: string
           to_role: string
+          to_user_id: string | null
           updated_at: string
         }
         Insert: {
@@ -488,6 +489,7 @@ export type Database = {
           request_type: string
           status?: string
           to_role: string
+          to_user_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -500,6 +502,7 @@ export type Database = {
           request_type?: string
           status?: string
           to_role?: string
+          to_user_id?: string | null
           updated_at?: string
         }
         Relationships: [

@@ -136,7 +136,7 @@ const DoctorDashboard = () => {
     enabled: !!currentUser?.id,
   });
 
-  // Get received notes/requests (from receptionist/nurse to doctor)
+  // Get received notes/requests (from receptionist/nurse to this doctor)
   const { data: receivedNotes } = useQuery({
     queryKey: ["doctorReceivedNotes", currentUser?.id],
     enabled: !!currentUser?.id,
@@ -145,6 +145,7 @@ const DoctorDashboard = () => {
         .from("staff_requests")
         .select("*")
         .eq("to_role", "doctor")
+        .eq("to_user_id", currentUser!.id)
         .order("created_at", { ascending: false })
         .limit(20);
 
