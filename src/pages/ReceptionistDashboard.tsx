@@ -127,13 +127,16 @@ const ReceptionistDashboard = () => {
 
   // Send note to doctor mutation
   const sendNoteMutation = useMutation({
-    mutationFn: async ({ doctorUserId, message }: { doctorUserId: string; message: string }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+    mutationFn: async ({ doctorUserId: _doctorUserId, message }: { doctorUserId: string; message: string }) => {
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!data.user?.id) throw new Error("You must be logged in to send a note");
+
       const { error } = await supabase.from("staff_requests").insert({
-        from_user_id: user?.id!,
+        from_user_id: data.user.id,
         to_role: "doctor",
         request_type: "note",
-        message,
+        message: message.trim(),
         priority: "normal",
       });
       if (error) throw error;
@@ -143,8 +146,9 @@ const ReceptionistDashboard = () => {
       setSelectedDoctor("");
       toast.success("Note sent to doctor successfully");
     },
-    onError: () => {
-      toast.error("Failed to send note");
+    onError: (error) => {
+      console.error("Failed to send note", error);
+      toast.error(error instanceof Error ? error.message : "Failed to send note");
     },
   });
 
