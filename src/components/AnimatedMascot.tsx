@@ -98,6 +98,10 @@ const AnimatedMascot = ({ variant = "staff", systemStatus, mood: propMood }: Ani
 
   const messagesForVariant = variant === "admin" ? adminMessages : staffMessages;
   const messages = messagesForVariant[computedMood] || messagesForVariant.happy;
+  
+  // Ensure currentMessage is within bounds
+  const safeCurrentMessage = currentMessage < messages.length ? currentMessage : 0;
+  const currentMessageData = messages[safeCurrentMessage] || messages[0];
 
   // Determine if mascot should look worried based on mood
   const isWorried = computedMood === "concerned";
@@ -209,9 +213,9 @@ const AnimatedMascot = ({ variant = "staff", systemStatus, mood: propMood }: Ani
         }}
       >
         <div className="flex items-center gap-2 justify-center">
-          <span className="text-xl animate-bounce">{messages[currentMessage].emoji}</span>
+          <span className="text-xl animate-bounce">{currentMessageData.emoji}</span>
           <p className={`font-medium text-sm ${isAdminVariant ? 'text-white' : 'text-white'}`}>
-            {messages[currentMessage].text}
+            {currentMessageData.text}
           </p>
         </div>
         {/* Bubble Tail */}
