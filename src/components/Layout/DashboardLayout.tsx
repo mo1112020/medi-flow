@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { User, Session } from "@supabase/supabase-js";
 import Sidebar from "./Sidebar";
+import SessionTimeoutWarning from "@/components/SessionTimeoutWarning";
 
 interface DashboardLayoutProps {
   children: ReactNode;
@@ -58,6 +59,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
       <main className="flex-1 overflow-y-auto">
         {children}
       </main>
+      <SessionTimeoutWarning />
     </div>
   );
 };

@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import SessionTimeoutWarning from "@/components/SessionTimeoutWarning";
 import {
   Users,
   UserCheck,
@@ -1070,6 +1071,7 @@ const AdminDashboard = () => {
           </div>
         </div>
       </main>
+      <SessionTimeoutWarning isAdmin />
     </div>
   );
 };
