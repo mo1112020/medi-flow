@@ -360,33 +360,45 @@ const AdminDashboard = () => {
           </Card>
         </div>
 
-        {/* Quick Actions & Today's Overview */}
+        {/* Quick Stats & Today's Overview */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Quick Actions */}
+          {/* System Overview */}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" />
-                Quick Actions
+                System Overview
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/patients')}>
-                <UserPlus className="w-4 h-4 mr-2" />
-                View All Patients
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/appointments')}>
-                <CalendarDays className="w-4 h-4 mr-2" />
-                View Appointments
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/staff')}>
-                <Users className="w-4 h-4 mr-2" />
-                Manage Staff
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/reports')}>
-                <FileText className="w-4 h-4 mr-2" />
-                View Reports
-              </Button>
+            <CardContent className="space-y-3">
+              <div className="flex items-center justify-between p-2 rounded-lg bg-blue-500/10">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-blue-500" />
+                  <span className="text-sm">Patients</span>
+                </div>
+                <span className="font-bold text-blue-600">{stats.totalPatients}</span>
+              </div>
+              <div className="flex items-center justify-between p-2 rounded-lg bg-green-500/10">
+                <div className="flex items-center gap-2">
+                  <CalendarDays className="w-4 h-4 text-green-500" />
+                  <span className="text-sm">Today's Appointments</span>
+                </div>
+                <span className="font-bold text-green-600">{appointmentStats.total}</span>
+              </div>
+              <div className="flex items-center justify-between p-2 rounded-lg bg-purple-500/10">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-purple-500" />
+                  <span className="text-sm">Staff Members</span>
+                </div>
+                <span className="font-bold text-purple-600">{stats.totalStaff}</span>
+              </div>
+              <div className="flex items-center justify-between p-2 rounded-lg bg-orange-500/10">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-orange-500" />
+                  <span className="text-sm">Active Shifts Now</span>
+                </div>
+                <span className="font-bold text-orange-600">{stats.activeShifts}</span>
+              </div>
             </CardContent>
           </Card>
 
