@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Calendar, Users, FileText, Bell, Send, Clock, Download, AlertCircle, CheckCircle } from "lucide-react";
+import { Calendar, Users, FileText, Bell, Send, Clock, Download, AlertCircle, CheckCircle, Pill, Search, Eye, Check, X, Stethoscope } from "lucide-react";
 import { format } from "date-fns";
 
 const DoctorDashboard = () => {
@@ -25,6 +25,7 @@ const DoctorDashboard = () => {
   const [requestPriority, setRequestPriority] = useState<"urgent" | "normal">("normal");
   const [requestMessage, setRequestMessage] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [patientSearch, setPatientSearch] = useState("");
 
   // Get current user
   const { data: currentUser } = useQuery({
@@ -119,6 +120,26 @@ const DoctorDashboard = () => {
     },
   });
 
+  // Get prescriptions by this doctor
+  const { data: prescriptions } = useQuery({
+    queryKey: ["doctorPrescriptions", doctorRecord?.id],
+    queryFn: async () => {
+      if (!doctorRecord?.id) return [];
+      const { data, error } = await supabase
+        .from("prescriptions")
+        .select(`
+          *,
+          patients:patient_id (full_name)
+        `)
+        .eq("doctor_id", doctorRecord.id)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!doctorRecord?.id,
+  });
+
   // Get sent requests
   const { data: sentRequests } = useQuery({
     queryKey: ["doctorSentRequests", currentUser?.id],
@@ -208,6 +229,42 @@ const DoctorDashboard = () => {
     },
   });
 
+  // Update appointment status mutation
+  const updateAppointmentStatus = useMutation({
+    mutationFn: async ({ appointmentId, status }: { appointmentId: string; status: "pending" | "confirmed" | "completed" | "cancelled" }) => {
+      const { error } = await supabase
+        .from("appointments")
+        .update({ status })
+        .eq("id", appointmentId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Appointment status updated");
+      queryClient.invalidateQueries({ queryKey: ["doctorTodayAppointments"] });
+    },
+    onError: (error: any) => {
+      toast.error("Failed to update appointment: " + error.message);
+    },
+  });
+
+  // Mark note as completed mutation
+  const markNoteCompleted = useMutation({
+    mutationFn: async (noteId: string) => {
+      const { error } = await supabase
+        .from("staff_requests")
+        .update({ status: "completed" })
+        .eq("id", noteId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Note marked as completed");
+      queryClient.invalidateQueries({ queryKey: ["doctorReceivedNotes"] });
+    },
+    onError: (error: any) => {
+      toast.error("Failed to update note: " + error.message);
+    },
+  });
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "completed": return "bg-green-500/10 text-green-600 border-green-200";
@@ -216,6 +273,11 @@ const DoctorDashboard = () => {
       default: return "bg-yellow-500/10 text-yellow-600 border-yellow-200";
     }
   };
+
+  // Filter patients based on search
+  const filteredPatients = patients?.filter(p => 
+    p.full_name.toLowerCase().includes(patientSearch.toLowerCase())
+  ) || [];
 
   return (
     <DashboardLayout>
@@ -317,7 +379,7 @@ const DoctorDashboard = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
           <Card className="shadow-card">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Today's Appointments</CardTitle>
@@ -325,6 +387,9 @@ const DoctorDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{todayAppointments?.length || 0}</div>
+              <p className="text-xs text-muted-foreground">
+                {todayAppointments?.filter((a: any) => a.status === "completed").length || 0} completed
+              </p>
             </CardContent>
           </Card>
 
@@ -337,6 +402,18 @@ const DoctorDashboard = () => {
               <div className="text-3xl font-bold">
                 {receivedNotes?.filter(r => r.status === "pending").length || 0}
               </div>
+              <p className="text-xs text-muted-foreground">pending review</p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-card">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Prescriptions</CardTitle>
+              <Pill className="h-5 w-5 text-purple-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{prescriptions?.length || 0}</div>
+              <p className="text-xs text-muted-foreground">written by you</p>
             </CardContent>
           </Card>
 
@@ -347,26 +424,69 @@ const DoctorDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{patientVitals?.length || 0}</div>
+              <p className="text-xs text-muted-foreground">from nurses</p>
             </CardContent>
           </Card>
 
           <Card className="shadow-card">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Test Documents</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Documents</CardTitle>
               <Download className="h-5 w-5 text-blue-500" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{patientDocuments?.length || 0}</div>
+              <p className="text-xs text-muted-foreground">test files</p>
             </CardContent>
           </Card>
         </div>
 
+        {/* Quick Patient Search */}
+        <Card className="mb-6">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Search className="h-4 w-4" />
+              Quick Patient Search
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Search patients by name..."
+                value={patientSearch}
+                onChange={(e) => setPatientSearch(e.target.value)}
+                className="max-w-md"
+              />
+            </div>
+            {patientSearch && filteredPatients.length > 0 && (
+              <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
+                {filteredPatients.slice(0, 5).map((patient) => (
+                  <div 
+                    key={patient.id} 
+                    className="flex items-center justify-between p-2 rounded-lg border hover:bg-accent/50 cursor-pointer transition-colors"
+                    onClick={() => navigate(`/patients/${patient.id}`)}
+                  >
+                    <span className="font-medium">{patient.full_name}</span>
+                    <Button variant="ghost" size="sm">
+                      <Eye className="h-4 w-4 mr-1" />
+                      View
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {patientSearch && filteredPatients.length === 0 && (
+              <p className="text-sm text-muted-foreground mt-3">No patients found</p>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Main Content Tabs */}
         <Tabs defaultValue="appointments" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="appointments">Appointments</TabsTrigger>
             <TabsTrigger value="inbox">Inbox</TabsTrigger>
-            <TabsTrigger value="vitals">Test Results</TabsTrigger>
+            <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
+            <TabsTrigger value="vitals">Vitals</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
             <TabsTrigger value="requests">My Requests</TabsTrigger>
           </TabsList>
@@ -379,6 +499,7 @@ const DoctorDashboard = () => {
                   <Calendar className="h-5 w-5" />
                   Today's Appointments ({format(new Date(), "MMMM d, yyyy")})
                 </CardTitle>
+                <CardDescription>Click on a patient to view details, or update appointment status</CardDescription>
               </CardHeader>
               <CardContent>
                 {loadingAppointments ? (
@@ -390,10 +511,12 @@ const DoctorDashboard = () => {
                     {todayAppointments?.map((apt: any) => (
                       <div 
                         key={apt.id} 
-                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 cursor-pointer transition-colors"
-                        onClick={() => navigate(`/patients/${apt.patient_id}`)}
+                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors"
                       >
-                        <div className="flex items-center gap-4">
+                        <div 
+                          className="flex items-center gap-4 cursor-pointer flex-1"
+                          onClick={() => navigate(`/patients/${apt.patient_id}`)}
+                        >
                           <div className="flex items-center gap-2 text-muted-foreground">
                             <Clock className="h-4 w-4" />
                             <span className="font-medium">{apt.appointment_time}</span>
@@ -405,7 +528,48 @@ const DoctorDashboard = () => {
                             </p>
                           </div>
                         </div>
-                        <Badge className={getStatusColor(apt.status)}>{apt.status}</Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge className={getStatusColor(apt.status)}>{apt.status}</Badge>
+                          {apt.status !== "completed" && apt.status !== "cancelled" && (
+                            <div className="flex gap-1">
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  updateAppointmentStatus.mutate({ appointmentId: apt.id, status: "completed" });
+                                }}
+                                disabled={updateAppointmentStatus.isPending}
+                                className="text-green-600 hover:text-green-700"
+                              >
+                                <Check className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  updateAppointmentStatus.mutate({ appointmentId: apt.id, status: "cancelled" });
+                                }}
+                                disabled={updateAppointmentStatus.isPending}
+                                className="text-red-600 hover:text-red-700"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          )}
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/prescriptions/create?patientId=${apt.patient_id}`);
+                            }}
+                          >
+                            <Pill className="h-4 w-4 mr-1" />
+                            Rx
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -422,6 +586,7 @@ const DoctorDashboard = () => {
                   <Bell className="h-5 w-5" />
                   Inbox - Notes from Staff
                 </CardTitle>
+                <CardDescription>Review and mark notes as completed when addressed</CardDescription>
               </CardHeader>
               <CardContent>
                 {receivedNotes?.length === 0 ? (
@@ -432,11 +597,20 @@ const DoctorDashboard = () => {
                       <div 
                         key={note.id} 
                         className={`p-4 border rounded-lg ${
-                          note.status === "pending" ? "border-primary/30 bg-primary/5" : ""
+                          note.priority === "urgent" && note.status === "pending" 
+                            ? "border-red-500/50 bg-red-500/5" 
+                            : note.status === "pending" 
+                              ? "border-primary/30 bg-primary/5" 
+                              : ""
                         }`}
                       >
                         <div className="flex items-center justify-between mb-2">
                           <div className="flex items-center gap-2">
+                            {note.priority === "urgent" ? (
+                              <AlertCircle className="h-4 w-4 text-red-500" />
+                            ) : (
+                              <Bell className="h-4 w-4 text-blue-500" />
+                            )}
                             <Badge variant={note.priority === "urgent" ? "destructive" : "secondary"}>
                               {note.priority}
                             </Badge>
@@ -445,14 +619,89 @@ const DoctorDashboard = () => {
                               from {note.from_full_name || "Staff"}
                             </span>
                           </div>
-                          <Badge variant={note.status === "completed" ? "default" : "outline"}>
-                            {note.status}
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge variant={note.status === "completed" ? "default" : "outline"}>
+                              {note.status}
+                            </Badge>
+                            {note.status === "pending" && (
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => markNoteCompleted.mutate(note.id)}
+                                disabled={markNoteCompleted.isPending}
+                                className="text-green-600 hover:text-green-700"
+                              >
+                                <Check className="h-4 w-4 mr-1" />
+                                Done
+                              </Button>
+                            )}
+                          </div>
                         </div>
                         <p className="text-sm">{note.message}</p>
                         <p className="text-xs text-muted-foreground mt-2">
                           {format(new Date(note.created_at), "MMM d, yyyy h:mm a")}
                         </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Prescriptions Tab */}
+          <TabsContent value="prescriptions">
+            <Card className="shadow-card">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Pill className="h-5 w-5" />
+                    My Prescriptions
+                  </CardTitle>
+                  <CardDescription>Recent prescriptions you've written</CardDescription>
+                </div>
+                <Button onClick={() => navigate("/prescriptions/create")}>
+                  <Pill className="h-4 w-4 mr-2" />
+                  New Prescription
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {prescriptions?.length === 0 ? (
+                  <p className="text-muted-foreground">No prescriptions written yet.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {prescriptions?.map((rx: any) => (
+                      <div key={rx.id} className="p-4 border rounded-lg">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <Stethoscope className="h-4 w-4 text-purple-500" />
+                            <p className="font-medium">{rx.patients?.full_name}</p>
+                          </div>
+                          <span className="text-sm text-muted-foreground">
+                            {format(new Date(rx.created_at), "MMM d, yyyy")}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                          <div>
+                            <span className="text-muted-foreground">Medication: </span>
+                            <span className="font-medium">{rx.medication_name}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Dosage: </span>
+                            <span className="font-medium">{rx.dosage}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Frequency: </span>
+                            <span className="font-medium">{rx.frequency}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Duration: </span>
+                            <span className="font-medium">{rx.duration}</span>
+                          </div>
+                        </div>
+                        {rx.notes && (
+                          <p className="text-sm text-muted-foreground mt-2">Notes: {rx.notes}</p>
+                        )}
                       </div>
                     ))}
                   </div>
