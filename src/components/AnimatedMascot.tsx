@@ -18,23 +18,27 @@ const staffMessages = {
     { text: "Every patient matters. You matter too!", emoji: "🌟" },
   ],
   concerned: [
-    { text: "Hmm, something needs attention...", emoji: "🤔" },
-    { text: "Let's check on this issue together", emoji: "🔍" },
-    { text: "Don't worry, we can fix this!", emoji: "💪" },
+    { text: "Hmm... Those credentials don't match!", emoji: "🤨" },
+    { text: "That doesn't look right...", emoji: "😟" },
+    { text: "Let's try that again!", emoji: "🔄" },
+    { text: "Oops! Wrong password maybe?", emoji: "🔐" },
+    { text: "I don't recognize those details...", emoji: "😕" },
   ],
   excited: [
-    { text: "Amazing work today! 🎉", emoji: "🌟" },
-    { text: "You're doing fantastic!", emoji: "⭐" },
-    { text: "Keep up the great work!", emoji: "🚀" },
+    { text: "Welcome to the team! 🎉", emoji: "🎊" },
+    { text: "Great to have you aboard!", emoji: "🚀" },
+    { text: "You're all set! Let's go!", emoji: "✨" },
+    { text: "Account ready! Time to care!", emoji: "💙" },
   ],
   thinking: [
-    { text: "Let me think about this...", emoji: "🤔" },
-    { text: "Processing information...", emoji: "💭" },
-    { text: "Analyzing the situation...", emoji: "🧠" },
+    { text: "Checking your credentials...", emoji: "🔍" },
+    { text: "Just a moment please...", emoji: "⏳" },
+    { text: "Verifying your account...", emoji: "🔐" },
   ],
   neutral: [
     { text: "How can I help you today?", emoji: "😊" },
-    { text: "I'm here if you need me!", emoji: "🙋" },
+    { text: "Ready when you are!", emoji: "🙋" },
+    { text: "Please sign in to continue", emoji: "🔑" },
   ],
 };
 
