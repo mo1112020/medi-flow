@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, Mail, Lock, User, Stethoscope, UserCog, Heart, ArrowRight, Clock, Shield, XCircle, CheckCircle, UserPlus } from "lucide-react";
+import { Activity, Mail, Lock, User, Stethoscope, UserCog, Heart, ArrowRight, Clock, Shield, XCircle, CheckCircle, UserPlus, Eye, EyeOff } from "lucide-react";
 import AnimatedMascot, { MascotMood } from "@/components/AnimatedMascot";
 import { toast } from "sonner";
 import { User as SupabaseUser, Session } from "@supabase/supabase-js";
@@ -18,6 +18,7 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"doctor" | "receptionist" | "nurse">("doctor");
   const [mascotMood, setMascotMood] = useState<MascotMood>("happy");
@@ -315,11 +316,11 @@ const Auth = () => {
                         }`} />
                         <Input
                           id="login-password"
-                          type="password"
+                          type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
                           value={password}
                           onChange={handleInputChange(setPassword)}
-                          className={`pl-10 h-11 transition-all duration-200 ${
+                          className={`pl-10 pr-10 h-11 transition-all duration-200 ${
                             authError 
                               ? 'bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 focus:border-red-500 focus:ring-red-500' 
                               : 'bg-background/50 border-border/50 focus:border-primary'
@@ -327,6 +328,14 @@ const Auth = () => {
                           required
                           disabled={!!authSuccess}
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                          tabIndex={-1}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
                     </div>
 
@@ -456,11 +465,11 @@ const Auth = () => {
                         }`} />
                         <Input
                           id="signup-password"
-                          type="password"
+                          type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
                           value={password}
                           onChange={handleInputChange(setPassword)}
-                          className={`pl-10 h-11 transition-all duration-200 ${
+                          className={`pl-10 pr-10 h-11 transition-all duration-200 ${
                             authError 
                               ? 'bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 focus:border-red-500 focus:ring-red-500' 
                               : 'bg-background/50 border-border/50 focus:border-primary'
@@ -468,6 +477,14 @@ const Auth = () => {
                           required
                           disabled={!!authSuccess}
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                          tabIndex={-1}
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
                       </div>
                     </div>
                     <div className="space-y-2">
