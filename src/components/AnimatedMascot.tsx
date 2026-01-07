@@ -47,23 +47,27 @@ const adminMessages = {
     { text: "Your team is counting on you!", emoji: "👥" },
   ],
   concerned: [
-    { text: "Alert: System needs attention!", emoji: "⚠️" },
-    { text: "Some issues detected...", emoji: "🔧" },
-    { text: "Let's resolve this together", emoji: "🛠️" },
+    { text: "Hmm... That doesn't look right!", emoji: "🤨" },
+    { text: "I don't recognize you...", emoji: "😠" },
+    { text: "Wrong credentials! Who are you?", emoji: "🚫" },
+    { text: "Access denied! Try again.", emoji: "⛔" },
+    { text: "Nope! That's not the password!", emoji: "😤" },
   ],
   excited: [
-    { text: "Excellent performance today!", emoji: "📈" },
-    { text: "The team is thriving!", emoji: "🌟" },
-    { text: "Outstanding results!", emoji: "🏆" },
+    { text: "Welcome back, Boss! 🎉", emoji: "🎊" },
+    { text: "Access granted! Let's go!", emoji: "🚀" },
+    { text: "It's really you! Come in!", emoji: "🤗" },
+    { text: "Great to see you again!", emoji: "✨" },
   ],
   thinking: [
-    { text: "Analyzing system status...", emoji: "📊" },
-    { text: "Running diagnostics...", emoji: "🔍" },
-    { text: "Checking all systems...", emoji: "⚙️" },
+    { text: "Verifying your identity...", emoji: "🔐" },
+    { text: "Checking credentials...", emoji: "🔍" },
+    { text: "One moment please...", emoji: "⏳" },
   ],
   neutral: [
-    { text: "Dashboard ready", emoji: "📋" },
-    { text: "Awaiting your commands", emoji: "🎯" },
+    { text: "Enter your credentials", emoji: "📋" },
+    { text: "Awaiting login...", emoji: "🎯" },
+    { text: "Please sign in to continue", emoji: "🔑" },
   ],
 };
 
