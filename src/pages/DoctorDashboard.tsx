@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,8 +13,29 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Calendar, Users, FileText, Bell, Send, Clock, Download, AlertCircle, CheckCircle, Pill, Search, Eye, Check, X, Stethoscope } from "lucide-react";
+import { 
+  Calendar, 
+  Users, 
+  FileText, 
+  Bell, 
+  Send, 
+  Clock, 
+  Download, 
+  AlertCircle, 
+  CheckCircle, 
+  Pill, 
+  Search, 
+  Eye, 
+  Check, 
+  X, 
+  Stethoscope,
+  Activity,
+  TrendingUp,
+  Heart,
+  UserCheck
+} from "lucide-react";
 import { format } from "date-fns";
 
 const DoctorDashboard = () => {
@@ -279,70 +300,117 @@ const DoctorDashboard = () => {
     p.full_name.toLowerCase().includes(patientSearch.toLowerCase())
   ) || [];
 
+  // Loading state
+  const isLoading = !currentUser || !doctorRecord;
+
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="p-6 lg:p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-48" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="h-10 w-32" />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            {[...Array(5)].map((_, i) => (
+              <Skeleton key={i} className="h-28 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout>
-      <div className="p-8">
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">Doctor Dashboard</h1>
-            <p className="text-muted-foreground">Welcome, Dr. {doctorRecord?.full_name || "..."}</p>
+      <div className="p-6 lg:p-8 space-y-6">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-fade-in">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-lg">
+              <Stethoscope className="h-7 w-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl lg:text-3xl font-bold text-foreground">
+                Good {new Date().getHours() < 12 ? "Morning" : new Date().getHours() < 17 ? "Afternoon" : "Evening"}, Dr. {doctorRecord?.full_name?.split(" ")[0] || "Doctor"}
+              </h1>
+              <p className="text-muted-foreground flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                {format(new Date(), "EEEE, MMMM d, yyyy")}
+              </p>
+            </div>
           </div>
           
           {/* Quick Request Button */}
           <Dialog open={requestDialogOpen} onOpenChange={setRequestDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2">
+              <Button className="gap-2 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-r from-primary to-secondary hover:opacity-90">
                 <Send className="h-4 w-4" />
                 Send Request
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Send Request to Staff</DialogTitle>
+                <DialogTitle className="flex items-center gap-2">
+                  <Send className="h-5 w-5 text-primary" />
+                  Send Request to Staff
+                </DialogTitle>
               </DialogHeader>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label>Send to</Label>
+                  <Label className="text-sm font-medium">Send to</Label>
                   <RadioGroup
                     value={requestTarget}
                     onValueChange={(v) => setRequestTarget(v as "receptionist" | "nurse")}
                     className="flex gap-4"
                   >
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer">
                       <RadioGroupItem value="receptionist" id="receptionist" />
-                      <Label htmlFor="receptionist" className="font-normal cursor-pointer">Receptionist</Label>
+                      <Label htmlFor="receptionist" className="font-normal cursor-pointer flex items-center gap-2">
+                        <UserCheck className="h-4 w-4 text-purple-500" />
+                        Receptionist
+                      </Label>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2 p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer">
                       <RadioGroupItem value="nurse" id="nurse" />
-                      <Label htmlFor="nurse" className="font-normal cursor-pointer">Nurse</Label>
+                      <Label htmlFor="nurse" className="font-normal cursor-pointer flex items-center gap-2">
+                        <Heart className="h-4 w-4 text-pink-500" />
+                        Nurse
+                      </Label>
                     </div>
                   </RadioGroup>
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Priority</Label>
+                  <Label className="text-sm font-medium">Priority</Label>
                   <RadioGroup
                     value={requestPriority}
                     onValueChange={(v) => setRequestPriority(v as "urgent" | "normal")}
                     className="flex gap-4"
                   >
-                    <div className="flex items-center space-x-2">
+                    <div className={`flex items-center space-x-2 p-3 rounded-lg border transition-colors cursor-pointer ${requestPriority === "urgent" ? "border-red-500 bg-red-50" : "hover:bg-muted/50"}`}>
                       <RadioGroupItem value="urgent" id="urgent" />
-                      <Label htmlFor="urgent" className="font-normal cursor-pointer text-red-600">
-                        🔴 Urgent (Now)
+                      <Label htmlFor="urgent" className="font-normal cursor-pointer flex items-center gap-2 text-red-600">
+                        <AlertCircle className="h-4 w-4" />
+                        Urgent
                       </Label>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className={`flex items-center space-x-2 p-3 rounded-lg border transition-colors cursor-pointer ${requestPriority === "normal" ? "border-green-500 bg-green-50" : "hover:bg-muted/50"}`}>
                       <RadioGroupItem value="normal" id="normal" />
-                      <Label htmlFor="normal" className="font-normal cursor-pointer text-green-600">
-                        🟢 Normal
+                      <Label htmlFor="normal" className="font-normal cursor-pointer flex items-center gap-2 text-green-600">
+                        <CheckCircle className="h-4 w-4" />
+                        Normal
                       </Label>
                     </div>
                   </RadioGroup>
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Related Patient (Optional)</Label>
+                  <Label className="text-sm font-medium">Related Patient (Optional)</Label>
                   <Select value={selectedPatientId} onValueChange={(v) => setSelectedPatientId(v === "none" ? "" : v)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select a patient" />
@@ -357,19 +425,20 @@ const DoctorDashboard = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Message *</Label>
+                  <Label className="text-sm font-medium">Message *</Label>
                   <Textarea
                     placeholder="Enter your request..."
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
                     rows={3}
+                    className="resize-none"
                   />
                 </div>
 
                 <Button 
                   onClick={() => sendRequest.mutate()} 
                   disabled={sendRequest.isPending || !requestMessage.trim()}
-                  className="w-full"
+                  className="w-full bg-gradient-to-r from-primary to-secondary hover:opacity-90"
                 >
                   {sendRequest.isPending ? "Sending..." : "Send Request"}
                 </Button>
@@ -379,94 +448,123 @@ const DoctorDashboard = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-          <Card className="shadow-card">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Today's Appointments</CardTitle>
-              <Calendar className="h-5 w-5 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{todayAppointments?.length || 0}</div>
-              <p className="text-xs text-muted-foreground">
-                {todayAppointments?.filter((a: any) => a.status === "completed").length || 0} completed
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-card">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Inbox Notes</CardTitle>
-              <Bell className="h-5 w-5 text-yellow-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">
-                {receivedNotes?.filter(r => r.status === "pending").length || 0}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <Card className="group hover:shadow-lg transition-all duration-300 border-0 bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-transparent animate-fade-in" style={{ animationDelay: "0.1s" }}>
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-1">Today's Appointments</p>
+                  <p className="text-3xl font-bold text-foreground">{todayAppointments?.length || 0}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    <span className="text-green-600 font-medium">{todayAppointments?.filter((a: any) => a.status === "completed").length || 0}</span> completed
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Calendar className="h-6 w-6 text-blue-600" />
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">pending review</p>
             </CardContent>
           </Card>
 
-          <Card className="shadow-card">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Prescriptions</CardTitle>
-              <Pill className="h-5 w-5 text-purple-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{prescriptions?.length || 0}</div>
-              <p className="text-xs text-muted-foreground">written by you</p>
+          <Card className="group hover:shadow-lg transition-all duration-300 border-0 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent animate-fade-in" style={{ animationDelay: "0.15s" }}>
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-1">Inbox Notes</p>
+                  <p className="text-3xl font-bold text-foreground">
+                    {receivedNotes?.filter(r => r.status === "pending").length || 0}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">pending review</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-amber-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Bell className="h-6 w-6 text-amber-600" />
+                </div>
+              </div>
             </CardContent>
           </Card>
 
-          <Card className="shadow-card">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">New Vitals</CardTitle>
-              <FileText className="h-5 w-5 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{patientVitals?.length || 0}</div>
-              <p className="text-xs text-muted-foreground">from nurses</p>
+          <Card className="group hover:shadow-lg transition-all duration-300 border-0 bg-gradient-to-br from-purple-500/10 via-purple-500/5 to-transparent animate-fade-in" style={{ animationDelay: "0.2s" }}>
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-1">Prescriptions</p>
+                  <p className="text-3xl font-bold text-foreground">{prescriptions?.length || 0}</p>
+                  <p className="text-xs text-muted-foreground mt-1">written by you</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Pill className="h-6 w-6 text-purple-600" />
+                </div>
+              </div>
             </CardContent>
           </Card>
 
-          <Card className="shadow-card">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Documents</CardTitle>
-              <Download className="h-5 w-5 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{patientDocuments?.length || 0}</div>
-              <p className="text-xs text-muted-foreground">test files</p>
+          <Card className="group hover:shadow-lg transition-all duration-300 border-0 bg-gradient-to-br from-green-500/10 via-green-500/5 to-transparent animate-fade-in" style={{ animationDelay: "0.25s" }}>
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-1">New Vitals</p>
+                  <p className="text-3xl font-bold text-foreground">{patientVitals?.length || 0}</p>
+                  <p className="text-xs text-muted-foreground mt-1">from nurses</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Activity className="h-6 w-6 text-green-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="group hover:shadow-lg transition-all duration-300 border-0 bg-gradient-to-br from-cyan-500/10 via-cyan-500/5 to-transparent animate-fade-in" style={{ animationDelay: "0.3s" }}>
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground mb-1">Documents</p>
+                  <p className="text-3xl font-bold text-foreground">{patientDocuments?.length || 0}</p>
+                  <p className="text-xs text-muted-foreground mt-1">test files</p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-cyan-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Download className="h-6 w-6 text-cyan-600" />
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
 
         {/* Quick Patient Search */}
-        <Card className="mb-6">
+        <Card className="border-0 shadow-sm bg-card animate-fade-in" style={{ animationDelay: "0.35s" }}>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Search className="h-4 w-4" />
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Search className="h-4 w-4 text-primary" />
+              </div>
               Quick Patient Search
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex gap-2">
+            <div className="relative max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search patients by name..."
                 value={patientSearch}
                 onChange={(e) => setPatientSearch(e.target.value)}
-                className="max-w-md"
+                className="pl-10 bg-muted/50 border-0 focus-visible:ring-2 focus-visible:ring-primary/20"
               />
             </div>
             {patientSearch && filteredPatients.length > 0 && (
-              <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
-                {filteredPatients.slice(0, 5).map((patient) => (
+              <div className="mt-4 space-y-2 max-h-48 overflow-y-auto">
+                {filteredPatients.slice(0, 5).map((patient, index) => (
                   <div 
                     key={patient.id} 
-                    className="flex items-center justify-between p-2 rounded-lg border hover:bg-accent/50 cursor-pointer transition-colors"
+                    className="flex items-center justify-between p-3 rounded-xl border bg-muted/30 hover:bg-muted/50 cursor-pointer transition-all duration-200 hover:shadow-sm animate-fade-in"
+                    style={{ animationDelay: `${index * 0.05}s` }}
                     onClick={() => navigate(`/patients/${patient.id}`)}
                   >
-                    <span className="font-medium">{patient.full_name}</span>
-                    <Button variant="ghost" size="sm">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                        <span className="text-sm font-medium text-primary">{patient.full_name.charAt(0)}</span>
+                      </div>
+                      <span className="font-medium">{patient.full_name}</span>
+                    </div>
+                    <Button variant="ghost" size="sm" className="hover:bg-primary/10">
                       <Eye className="h-4 w-4 mr-1" />
                       View
                     </Button>
@@ -475,84 +573,133 @@ const DoctorDashboard = () => {
               </div>
             )}
             {patientSearch && filteredPatients.length === 0 && (
-              <p className="text-sm text-muted-foreground mt-3">No patients found</p>
+              <p className="text-sm text-muted-foreground mt-4 flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                No patients found matching "{patientSearch}"
+              </p>
             )}
           </CardContent>
         </Card>
 
         {/* Main Content Tabs */}
-        <Tabs defaultValue="appointments" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6">
-            <TabsTrigger value="appointments">Appointments</TabsTrigger>
-            <TabsTrigger value="inbox">Inbox</TabsTrigger>
-            <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
-            <TabsTrigger value="vitals">Vitals</TabsTrigger>
-            <TabsTrigger value="documents">Documents</TabsTrigger>
-            <TabsTrigger value="requests">My Requests</TabsTrigger>
+        <Tabs defaultValue="appointments" className="space-y-6 animate-fade-in" style={{ animationDelay: "0.4s" }}>
+          <TabsList className="grid w-full grid-cols-3 lg:grid-cols-6 h-auto p-1 bg-muted/50 rounded-xl">
+            <TabsTrigger value="appointments" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm py-2.5 gap-2">
+              <Calendar className="h-4 w-4" />
+              <span className="hidden sm:inline">Appointments</span>
+            </TabsTrigger>
+            <TabsTrigger value="inbox" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm py-2.5 gap-2">
+              <Bell className="h-4 w-4" />
+              <span className="hidden sm:inline">Inbox</span>
+              {(receivedNotes?.filter(r => r.status === "pending").length || 0) > 0 && (
+                <span className="w-5 h-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center">
+                  {receivedNotes?.filter(r => r.status === "pending").length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="prescriptions" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm py-2.5 gap-2">
+              <Pill className="h-4 w-4" />
+              <span className="hidden sm:inline">Prescriptions</span>
+            </TabsTrigger>
+            <TabsTrigger value="vitals" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm py-2.5 gap-2">
+              <Activity className="h-4 w-4" />
+              <span className="hidden sm:inline">Vitals</span>
+            </TabsTrigger>
+            <TabsTrigger value="documents" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm py-2.5 gap-2">
+              <FileText className="h-4 w-4" />
+              <span className="hidden sm:inline">Documents</span>
+            </TabsTrigger>
+            <TabsTrigger value="requests" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm py-2.5 gap-2">
+              <Send className="h-4 w-4" />
+              <span className="hidden sm:inline">My Requests</span>
+            </TabsTrigger>
           </TabsList>
 
           {/* Today's Appointments */}
           <TabsContent value="appointments">
-            <Card className="shadow-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  Today's Appointments ({format(new Date(), "MMMM d, yyyy")})
-                </CardTitle>
-                <CardDescription>Click on a patient to view details, or update appointment status</CardDescription>
+            <Card className="border-0 shadow-sm">
+              <CardHeader className="pb-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-3 text-xl">
+                      <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                        <Calendar className="h-5 w-5 text-blue-600" />
+                      </div>
+                      Today's Schedule
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      {format(new Date(), "EEEE, MMMM d")} • {todayAppointments?.length || 0} appointments
+                    </CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {loadingAppointments ? (
-                  <p className="text-muted-foreground">Loading appointments...</p>
-                ) : todayAppointments?.length === 0 ? (
-                  <p className="text-muted-foreground">No appointments scheduled for today.</p>
-                ) : (
                   <div className="space-y-4">
-                    {todayAppointments?.map((apt: any) => (
+                    {[...Array(3)].map((_, i) => (
+                      <Skeleton key={i} className="h-20 rounded-xl" />
+                    ))}
+                  </div>
+                ) : todayAppointments?.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center mx-auto mb-4">
+                      <Calendar className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <p className="text-muted-foreground font-medium">No appointments scheduled</p>
+                    <p className="text-sm text-muted-foreground">Your schedule is clear for today</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {todayAppointments?.map((apt: any, index: number) => (
                       <div 
                         key={apt.id} 
-                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors"
+                        className="flex items-center justify-between p-4 rounded-xl border bg-card hover:shadow-md transition-all duration-300 animate-fade-in"
+                        style={{ animationDelay: `${index * 0.05}s` }}
                       >
                         <div 
                           className="flex items-center gap-4 cursor-pointer flex-1"
                           onClick={() => navigate(`/patients/${apt.patient_id}`)}
                         >
-                          <div className="flex items-center gap-2 text-muted-foreground">
-                            <Clock className="h-4 w-4" />
-                            <span className="font-medium">{apt.appointment_time}</span>
+                          <div className="flex flex-col items-center justify-center w-16 h-16 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5">
+                            <Clock className="h-4 w-4 text-primary mb-1" />
+                            <span className="text-sm font-bold text-primary">{apt.appointment_time?.slice(0, 5)}</span>
                           </div>
                           <div>
-                            <p className="font-medium">{apt.patients?.full_name}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {apt.patients?.age} years, {apt.patients?.gender}
+                            <p className="font-semibold text-foreground">{apt.patients?.full_name}</p>
+                            <p className="text-sm text-muted-foreground flex items-center gap-2">
+                              <Users className="h-3 w-3" />
+                              {apt.patients?.age} years • {apt.patients?.gender}
                             </p>
+                            {apt.notes && (
+                              <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{apt.notes}</p>
+                            )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Badge className={getStatusColor(apt.status)}>{apt.status}</Badge>
+                        <div className="flex items-center gap-3">
+                          <Badge className={`${getStatusColor(apt.status)} capitalize px-3 py-1`}>{apt.status}</Badge>
                           {apt.status !== "completed" && apt.status !== "cancelled" && (
                             <div className="flex gap-1">
                               <Button 
-                                variant="outline" 
-                                size="sm"
+                                variant="ghost" 
+                                size="icon"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   updateAppointmentStatus.mutate({ appointmentId: apt.id, status: "completed" });
                                 }}
                                 disabled={updateAppointmentStatus.isPending}
-                                className="text-green-600 hover:text-green-700"
+                                className="h-9 w-9 rounded-lg text-green-600 hover:text-green-700 hover:bg-green-50"
                               >
                                 <Check className="h-4 w-4" />
                               </Button>
                               <Button 
-                                variant="outline" 
-                                size="sm"
+                                variant="ghost" 
+                                size="icon"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   updateAppointmentStatus.mutate({ appointmentId: apt.id, status: "cancelled" });
                                 }}
                                 disabled={updateAppointmentStatus.isPending}
-                                className="text-red-600 hover:text-red-700"
+                                className="h-9 w-9 rounded-lg text-red-600 hover:text-red-700 hover:bg-red-50"
                               >
                                 <X className="h-4 w-4" />
                               </Button>
@@ -565,9 +712,10 @@ const DoctorDashboard = () => {
                               e.stopPropagation();
                               navigate(`/prescriptions/create?patientId=${apt.patient_id}`);
                             }}
+                            className="gap-2 rounded-lg"
                           >
-                            <Pill className="h-4 w-4 mr-1" />
-                            Rx
+                            <Pill className="h-4 w-4" />
+                            Prescribe
                           </Button>
                         </div>
                       </div>
@@ -580,66 +728,84 @@ const DoctorDashboard = () => {
 
           {/* Inbox - Notes from Receptionist/Nurse */}
           <TabsContent value="inbox">
-            <Card className="shadow-card">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Bell className="h-5 w-5" />
-                  Inbox - Notes from Staff
+            <Card className="border-0 shadow-sm">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-3 text-xl">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center">
+                    <Bell className="h-5 w-5 text-amber-600" />
+                  </div>
+                  Inbox
                 </CardTitle>
-                <CardDescription>Review and mark notes as completed when addressed</CardDescription>
+                <CardDescription>Messages and notes from staff members</CardDescription>
               </CardHeader>
               <CardContent>
                 {receivedNotes?.length === 0 ? (
-                  <p className="text-muted-foreground">No notes received yet.</p>
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center mx-auto mb-4">
+                      <Bell className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <p className="text-muted-foreground font-medium">No messages yet</p>
+                    <p className="text-sm text-muted-foreground">You'll see staff notes here</p>
+                  </div>
                 ) : (
-                  <div className="space-y-4">
-                    {receivedNotes?.map((note: any) => (
+                  <div className="space-y-3">
+                    {receivedNotes?.map((note: any, index: number) => (
                       <div 
                         key={note.id} 
-                        className={`p-4 border rounded-lg ${
+                        className={`p-4 rounded-xl border transition-all duration-300 animate-fade-in ${
                           note.priority === "urgent" && note.status === "pending" 
-                            ? "border-red-500/50 bg-red-500/5" 
+                            ? "border-red-200 bg-gradient-to-r from-red-50 to-transparent shadow-sm" 
                             : note.status === "pending" 
-                              ? "border-primary/30 bg-primary/5" 
-                              : ""
+                              ? "border-blue-200 bg-gradient-to-r from-blue-50 to-transparent shadow-sm" 
+                              : "bg-muted/30"
                         }`}
+                        style={{ animationDelay: `${index * 0.05}s` }}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
-                            {note.priority === "urgent" ? (
-                              <AlertCircle className="h-4 w-4 text-red-500" />
-                            ) : (
-                              <Bell className="h-4 w-4 text-blue-500" />
-                            )}
-                            <Badge variant={note.priority === "urgent" ? "destructive" : "secondary"}>
-                              {note.priority}
-                            </Badge>
-                            <Badge variant="outline">{note.request_type}</Badge>
-                            <span className="text-sm text-muted-foreground">
-                              from {note.from_full_name || "Staff"}
-                            </span>
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                              note.priority === "urgent" ? "bg-red-100" : "bg-blue-100"
+                            }`}>
+                              {note.priority === "urgent" ? (
+                                <AlertCircle className="h-4 w-4 text-red-600" />
+                              ) : (
+                                <Bell className="h-4 w-4 text-blue-600" />
+                              )}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <Badge variant={note.priority === "urgent" ? "destructive" : "secondary"} className="capitalize">
+                                  {note.priority}
+                                </Badge>
+                                <span className="text-sm font-medium">
+                                  {note.from_full_name || "Staff Member"}
+                                </span>
+                              </div>
+                            </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Badge variant={note.status === "completed" ? "default" : "outline"}>
-                              {note.status}
-                            </Badge>
-                            {note.status === "pending" && (
+                            {note.status === "pending" ? (
                               <Button 
                                 variant="outline" 
                                 size="sm"
                                 onClick={() => markNoteCompleted.mutate(note.id)}
                                 disabled={markNoteCompleted.isPending}
-                                className="text-green-600 hover:text-green-700"
+                                className="rounded-lg text-green-600 hover:text-green-700 hover:bg-green-50 gap-1"
                               >
-                                <Check className="h-4 w-4 mr-1" />
-                                Done
+                                <Check className="h-4 w-4" />
+                                Mark Done
                               </Button>
+                            ) : (
+                              <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Completed
+                              </Badge>
                             )}
                           </div>
                         </div>
-                        <p className="text-sm">{note.message}</p>
+                        <p className="text-sm text-foreground">{note.message}</p>
                         <p className="text-xs text-muted-foreground mt-2">
-                          {format(new Date(note.created_at), "MMM d, yyyy h:mm a")}
+                          {format(new Date(note.created_at), "MMM d, yyyy 'at' h:mm a")}
                         </p>
                       </div>
                     ))}
@@ -651,57 +817,73 @@ const DoctorDashboard = () => {
 
           {/* Prescriptions Tab */}
           <TabsContent value="prescriptions">
-            <Card className="shadow-card">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Pill className="h-5 w-5" />
-                    My Prescriptions
-                  </CardTitle>
-                  <CardDescription>Recent prescriptions you've written</CardDescription>
+            <Card className="border-0 shadow-sm">
+              <CardHeader className="pb-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-3 text-xl">
+                      <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                        <Pill className="h-5 w-5 text-purple-600" />
+                      </div>
+                      My Prescriptions
+                    </CardTitle>
+                    <CardDescription className="mt-1">Recent prescriptions you've written</CardDescription>
+                  </div>
+                  <Button onClick={() => navigate("/prescriptions/create")} className="gap-2 bg-gradient-to-r from-purple-600 to-purple-500 hover:opacity-90">
+                    <Pill className="h-4 w-4" />
+                    New Prescription
+                  </Button>
                 </div>
-                <Button onClick={() => navigate("/prescriptions/create")}>
-                  <Pill className="h-4 w-4 mr-2" />
-                  New Prescription
-                </Button>
               </CardHeader>
               <CardContent>
                 {prescriptions?.length === 0 ? (
-                  <p className="text-muted-foreground">No prescriptions written yet.</p>
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 rounded-2xl bg-muted/50 flex items-center justify-center mx-auto mb-4">
+                      <Pill className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <p className="text-muted-foreground font-medium">No prescriptions yet</p>
+                    <p className="text-sm text-muted-foreground">Create your first prescription</p>
+                  </div>
                 ) : (
-                  <div className="space-y-4">
-                    {prescriptions?.map((rx: any) => (
-                      <div key={rx.id} className="p-4 border rounded-lg">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Stethoscope className="h-4 w-4 text-purple-500" />
-                            <p className="font-medium">{rx.patients?.full_name}</p>
+                  <div className="space-y-3">
+                    {prescriptions?.map((rx: any, index: number) => (
+                      <div key={rx.id} className="p-4 rounded-xl border bg-card hover:shadow-sm transition-all duration-300 animate-fade-in" style={{ animationDelay: `${index * 0.05}s` }}>
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center">
+                              <span className="text-sm font-medium text-purple-600">{rx.patients?.full_name?.charAt(0)}</span>
+                            </div>
+                            <div>
+                              <p className="font-semibold">{rx.patients?.full_name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {format(new Date(rx.created_at), "MMM d, yyyy")}
+                              </p>
+                            </div>
                           </div>
-                          <span className="text-sm text-muted-foreground">
-                            {format(new Date(rx.created_at), "MMM d, yyyy")}
-                          </span>
+                          <Badge variant="outline" className="bg-purple-50 text-purple-600 border-purple-200">
+                            {rx.medication_name}
+                          </Badge>
                         </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                          <div>
-                            <span className="text-muted-foreground">Medication: </span>
-                            <span className="font-medium">{rx.medication_name}</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Dosage: </span>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                          <div className="p-2 rounded-lg bg-muted/50">
+                            <span className="text-xs text-muted-foreground block">Dosage</span>
                             <span className="font-medium">{rx.dosage}</span>
                           </div>
-                          <div>
-                            <span className="text-muted-foreground">Frequency: </span>
+                          <div className="p-2 rounded-lg bg-muted/50">
+                            <span className="text-xs text-muted-foreground block">Frequency</span>
                             <span className="font-medium">{rx.frequency}</span>
                           </div>
-                          <div>
-                            <span className="text-muted-foreground">Duration: </span>
+                          <div className="p-2 rounded-lg bg-muted/50">
+                            <span className="text-xs text-muted-foreground block">Duration</span>
                             <span className="font-medium">{rx.duration}</span>
                           </div>
+                          {rx.notes && (
+                            <div className="p-2 rounded-lg bg-muted/50 col-span-2 md:col-span-1">
+                              <span className="text-xs text-muted-foreground block">Notes</span>
+                              <span className="font-medium line-clamp-1">{rx.notes}</span>
+                            </div>
+                          )}
                         </div>
-                        {rx.notes && (
-                          <p className="text-sm text-muted-foreground mt-2">Notes: {rx.notes}</p>
-                        )}
                       </div>
                     ))}
                   </div>
