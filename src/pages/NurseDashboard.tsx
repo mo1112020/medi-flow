@@ -174,12 +174,12 @@ const NurseDashboard = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-8 space-y-8">
+      <div className="p-8 space-y-8 animate-fade-in">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-lg">
-              <Stethoscope className="h-7 w-7 text-white" />
+            <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow-lg hover:scale-105 hover:rotate-3 transition-all duration-300">
+              <Stethoscope className="h-7 w-7 text-white animate-pulse" />
             </div>
             <div>
               <h1 className="text-3xl font-bold text-foreground">Nurse Dashboard</h1>
@@ -257,15 +257,20 @@ const NurseDashboard = () => {
             ))
           ) : (
             stats.map((stat, index) => (
-              <Card key={stat.title} className="border-border/50 hover:shadow-lg transition-all duration-300 animate-fade-in" style={{ animationDelay: `${index * 100}ms` }}>
-                <CardContent className="p-6">
+              <Card 
+                key={stat.title} 
+                className="border-border/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group overflow-hidden relative"
+                style={{ animationDelay: `${index * 100}ms` }}
+              >
+                <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
+                <CardContent className="p-6 relative">
                   <div className="flex items-center justify-between mb-4">
-                    <p className="text-sm font-medium text-muted-foreground">{stat.title}</p>
-                    <div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${stat.bgGradient} flex items-center justify-center`}>
-                      <stat.icon className={`h-5 w-5 bg-gradient-to-br ${stat.gradient} bg-clip-text`} style={{ color: 'transparent', backgroundClip: 'text', WebkitBackgroundClip: 'text' }} />
+                    <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">{stat.title}</p>
+                    <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${stat.gradient} flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300`}>
+                      <stat.icon className="h-6 w-6 text-white" />
                     </div>
                   </div>
-                  <p className="text-3xl font-bold text-foreground">{stat.value}</p>
+                  <p className="text-3xl font-bold text-foreground animate-fade-in">{stat.value}</p>
                 </CardContent>
               </Card>
             ))
@@ -287,44 +292,44 @@ const NurseDashboard = () => {
             <CardContent className="space-y-3">
               <Button 
                 variant="outline" 
-                className="w-full justify-between group hover:bg-primary/5 hover:border-primary/50 transition-all" 
+                className="w-full justify-between group hover:bg-primary/5 hover:border-primary/50 hover:shadow-md transition-all duration-300" 
                 onClick={() => navigate("/patients")}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                    <Users className="h-4 w-4 text-blue-600" />
+                  <div className="h-9 w-9 rounded-lg bg-blue-500/10 flex items-center justify-center group-hover:bg-blue-500 group-hover:scale-110 transition-all duration-300">
+                    <Users className="h-4 w-4 text-blue-600 group-hover:text-white transition-colors" />
                   </div>
                   <span>View Patients</span>
                 </div>
-                <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </Button>
               
               <Button 
                 variant="outline" 
-                className="w-full justify-between group hover:bg-primary/5 hover:border-primary/50 transition-all" 
+                className="w-full justify-between group hover:bg-primary/5 hover:border-primary/50 hover:shadow-md transition-all duration-300" 
                 onClick={() => navigate("/appointments")}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                    <Calendar className="h-4 w-4 text-emerald-600" />
+                  <div className="h-9 w-9 rounded-lg bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500 group-hover:scale-110 transition-all duration-300">
+                    <Calendar className="h-4 w-4 text-emerald-600 group-hover:text-white transition-colors" />
                   </div>
                   <span>View Appointments</span>
                 </div>
-                <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </Button>
 
               <Button 
                 variant="outline" 
-                className="w-full justify-between group hover:bg-primary/5 hover:border-primary/50 transition-all" 
+                className="w-full justify-between group hover:bg-primary/5 hover:border-primary/50 hover:shadow-md transition-all duration-300" 
                 onClick={() => navigate("/shift-tracker")}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-violet-500/10 flex items-center justify-center">
-                    <Clock className="h-4 w-4 text-violet-600" />
+                  <div className="h-9 w-9 rounded-lg bg-violet-500/10 flex items-center justify-center group-hover:bg-violet-500 group-hover:scale-110 transition-all duration-300">
+                    <Clock className="h-4 w-4 text-violet-600 group-hover:text-white transition-colors" />
                   </div>
                   <span>Shift Tracker</span>
                 </div>
-                <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
               </Button>
             </CardContent>
           </Card>
