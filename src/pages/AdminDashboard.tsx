@@ -393,8 +393,8 @@ const AdminDashboard = () => {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent" />
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden relative">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent pointer-events-none" />
             <CardContent className="p-6 relative">
               <div className="flex items-start justify-between">
                 <div className="space-y-2">
@@ -412,8 +412,8 @@ const AdminDashboard = () => {
             </CardContent>
           </Card>
 
-          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden relative">
+            <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent pointer-events-none" />
             <CardContent className="p-6 relative">
               <div className="flex items-start justify-between">
                 <div className="space-y-2">
@@ -432,8 +432,8 @@ const AdminDashboard = () => {
             </CardContent>
           </Card>
 
-          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent" />
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden relative">
+            <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent pointer-events-none" />
             <CardContent className="p-6 relative">
               <div className="flex items-start justify-between">
                 <div className="space-y-2">
@@ -451,8 +451,8 @@ const AdminDashboard = () => {
             </CardContent>
           </Card>
 
-          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 to-transparent" />
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden relative">
+            <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 to-transparent pointer-events-none" />
             <CardContent className="p-6 relative">
               <div className="flex items-start justify-between">
                 <div className="space-y-2">
