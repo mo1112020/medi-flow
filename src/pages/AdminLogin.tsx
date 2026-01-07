@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Shield, Lock, User, ArrowRight, Activity, Settings, Users, BarChart3, KeyRound, AlertTriangle } from "lucide-react";
+import { Shield, Lock, User, ArrowRight, Activity, KeyRound, AlertTriangle } from "lucide-react";
+import AnimatedMascot from "@/components/AnimatedMascot";
 
 const AdminLogin = () => {
   const [username, setUsername] = useState("");
@@ -48,21 +49,14 @@ const AdminLogin = () => {
     }
   };
 
-  const adminFeatures = [
-    { icon: Users, label: "Staff Management", description: "Manage doctors, nurses & receptionists" },
-    { icon: Settings, label: "System Settings", description: "Configure clinic operations" },
-    { icon: BarChart3, label: "Analytics", description: "View comprehensive reports" },
-  ];
-
   return (
     <div className="min-h-screen flex">
-      {/* Left Side - Admin Features */}
+      {/* Left Side - Animated Mascot */}
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-12 flex-col justify-between relative overflow-hidden">
         {/* Background Pattern */}
         <div className="absolute inset-0">
           <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,rgba(59,130,246,0.1),transparent_50%)]" />
           <div className="absolute bottom-0 right-0 w-full h-full bg-[radial-gradient(circle_at_70%_80%,rgba(139,92,246,0.1),transparent_50%)]" />
-          {/* Grid Pattern */}
           <div 
             className="absolute inset-0 opacity-5"
             style={{
@@ -85,32 +79,8 @@ const AdminLogin = () => {
           </div>
         </div>
 
-        <div className="relative z-10 space-y-8">
-          <div>
-            <h2 className="text-4xl font-bold text-white mb-4 leading-tight">
-              System<br />Administration
-            </h2>
-            <p className="text-slate-400 text-lg max-w-md">
-              Full control over your clinic management system. Manage staff, approve registrations, and monitor operations.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {adminFeatures.map((feature, index) => (
-              <div 
-                key={index} 
-                className="flex items-start gap-4 bg-white/5 backdrop-blur-sm rounded-xl p-4 border border-white/10 hover:bg-white/10 transition-colors"
-              >
-                <div className="bg-gradient-to-br from-blue-500/20 to-purple-500/20 p-3 rounded-lg border border-white/10">
-                  <feature.icon className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <span className="text-white font-medium block">{feature.label}</span>
-                  <span className="text-slate-400 text-sm">{feature.description}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center">
+          <AnimatedMascot variant="admin" />
         </div>
 
         <div className="relative z-10 flex items-center gap-2 text-slate-500 text-sm">

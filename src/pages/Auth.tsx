@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, Mail, Lock, User, Stethoscope, UserCog, Heart, Check, ArrowRight, Shield, Clock, Users } from "lucide-react";
+import { Activity, Mail, Lock, User, Stethoscope, UserCog, Heart, ArrowRight, Clock, Shield } from "lucide-react";
+import AnimatedMascot from "@/components/AnimatedMascot";
 import { toast } from "sonner";
 import { User as SupabaseUser, Session } from "@supabase/supabase-js";
 
@@ -142,12 +143,6 @@ const Auth = () => {
     }
   };
 
-  const features = [
-    { icon: Users, text: "Patient Management" },
-    { icon: Clock, text: "Appointment Scheduling" },
-    { icon: Stethoscope, text: "Doctor Dashboard" },
-    { icon: Shield, text: "Secure & HIPAA Compliant" },
-  ];
 
   return (
     <div className="min-h-screen flex">
@@ -172,30 +167,8 @@ const Auth = () => {
           </p>
         </div>
 
-        <div className="relative z-10 space-y-8">
-          <div>
-            <h2 className="text-4xl font-bold text-white mb-4 leading-tight">
-              Streamline Your<br />Clinical Operations
-            </h2>
-            <p className="text-white/80 text-lg max-w-md">
-              Manage patients, appointments, and staff with our comprehensive healthcare management solution.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {features.map((feature, index) => (
-              <div 
-                key={index} 
-                className="flex items-center gap-4 bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20"
-              >
-                <div className="bg-white/20 p-2 rounded-lg">
-                  <feature.icon className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-white font-medium">{feature.text}</span>
-                <Check className="h-5 w-5 text-green-300 ml-auto" />
-              </div>
-            ))}
-          </div>
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center">
+          <AnimatedMascot variant="staff" />
         </div>
 
         <div className="relative z-10">
