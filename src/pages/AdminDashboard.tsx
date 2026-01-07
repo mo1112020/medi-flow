@@ -252,7 +252,7 @@ const AdminDashboard = () => {
   const handleLogout = () => {
     localStorage.removeItem("adminToken");
     localStorage.removeItem("isAdmin");
-    navigate("/admin");
+    navigate("/admin?loggedOut=true");
   };
 
   const pendingUsers = users.filter((u) => u.status === "pending");

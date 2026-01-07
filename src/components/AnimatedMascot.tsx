@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Stethoscope, Heart, Sparkles, Star, AlertTriangle, CheckCircle } from "lucide-react";
 
-export type MascotMood = "happy" | "concerned" | "excited" | "thinking" | "neutral";
+export type MascotMood = "happy" | "concerned" | "excited" | "thinking" | "neutral" | "goodbye";
 
 interface AnimatedMascotProps {
   variant?: "staff" | "admin";
@@ -40,6 +40,12 @@ const staffMessages = {
     { text: "Ready when you are!", emoji: "🙋" },
     { text: "Please sign in to continue", emoji: "🔑" },
   ],
+  goodbye: [
+    { text: "Goodbye! Take care! 👋", emoji: "😢" },
+    { text: "See you soon! Stay healthy!", emoji: "💙" },
+    { text: "Until next time, friend!", emoji: "🌟" },
+    { text: "Bye bye! Miss you already!", emoji: "😊" },
+  ],
 };
 
 const adminMessages = {
@@ -72,6 +78,12 @@ const adminMessages = {
     { text: "Enter your credentials", emoji: "📋" },
     { text: "Awaiting login...", emoji: "🎯" },
     { text: "Please sign in to continue", emoji: "🔑" },
+  ],
+  goodbye: [
+    { text: "Goodbye, Commander! 🎖️", emoji: "👋" },
+    { text: "Until next time, Boss!", emoji: "😢" },
+    { text: "Take care! The clinic awaits!", emoji: "🏥" },
+    { text: "Farewell! Come back soon!", emoji: "🌟" },
   ],
 };
 
