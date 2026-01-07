@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Users,
   UserCheck,
@@ -22,9 +25,19 @@ import {
   TrendingUp,
   UserPlus,
   CalendarDays,
-  FileText,
   RefreshCw,
-  PieChart,
+  Heart,
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Timer,
+  Zap,
+  ArrowUpRight,
+  BarChart3,
+  Building2,
+  CircleDot,
+  Briefcase,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 
@@ -131,8 +144,14 @@ const AdminDashboard = () => {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const isAdmin = localStorage.getItem("isAdmin");
@@ -148,7 +167,6 @@ const AdminDashboard = () => {
     try {
       const adminToken = localStorage.getItem("adminToken");
       
-      // Fetch admin data from edge function (includes doctors)
       const { data, error } = await supabase.functions.invoke("admin-get-users", {
         body: { adminToken },
       });
@@ -239,31 +257,41 @@ const AdminDashboard = () => {
 
   const pendingUsers = users.filter((u) => u.status === "pending");
   const approvedUsers = users.filter((u) => u.status === "approved");
-  const rejectedUsers = users.filter((u) => u.status === "rejected");
 
-  const getRoleBadgeColor = (role: string) => {
+  const getRoleConfig = (role: string) => {
     switch (role) {
       case "doctor":
-        return "bg-blue-500/10 text-blue-500 border-blue-500/20";
+        return { 
+          color: "text-blue-600", 
+          bg: "bg-blue-500/10", 
+          border: "border-blue-500/20",
+          icon: Stethoscope,
+          gradient: "from-blue-500/20 to-blue-600/10"
+        };
       case "nurse":
-        return "bg-green-500/10 text-green-500 border-green-500/20";
+        return { 
+          color: "text-emerald-600", 
+          bg: "bg-emerald-500/10", 
+          border: "border-emerald-500/20",
+          icon: Heart,
+          gradient: "from-emerald-500/20 to-emerald-600/10"
+        };
       case "receptionist":
-        return "bg-purple-500/10 text-purple-500 border-purple-500/20";
+        return { 
+          color: "text-violet-600", 
+          bg: "bg-violet-500/10", 
+          border: "border-violet-500/20",
+          icon: User,
+          gradient: "from-violet-500/20 to-violet-600/10"
+        };
       default:
-        return "bg-muted text-muted-foreground";
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending":
-        return <Badge variant="outline" className="bg-yellow-500/10 text-yellow-600 border-yellow-500/20"><AlertCircle className="w-3 h-3 mr-1" />Pending</Badge>;
-      case "approved":
-        return <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20"><CheckCircle className="w-3 h-3 mr-1" />Approved</Badge>;
-      case "rejected":
-        return <Badge variant="outline" className="bg-red-500/10 text-red-600 border-red-500/20"><XCircle className="w-3 h-3 mr-1" />Rejected</Badge>;
-      default:
-        return null;
+        return { 
+          color: "text-muted-foreground", 
+          bg: "bg-muted", 
+          border: "border-border",
+          icon: User,
+          gradient: "from-muted to-muted"
+        };
     }
   };
 
@@ -271,593 +299,776 @@ const AdminDashboard = () => {
     return shifts.some((s) => s.staff_id === userId && !s.end_time);
   };
 
+  const getShiftDuration = (startTime: string) => {
+    const start = new Date(startTime);
+    const now = new Date();
+    const diffMs = now.getTime() - start.getTime();
+    const hours = Math.floor(diffMs / (1000 * 60 * 60));
+    const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    return `${hours}h ${minutes}m`;
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
+          <p className="text-white/60">Loading dashboard...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-muted/20 to-background">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       {/* Header */}
-      <header className="bg-card border-b sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
-              <Shield className="w-5 h-5 text-primary" />
+      <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-b border-border/50 sticky top-0 z-50">
+        <div className="container mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-primary to-primary/80 rounded-xl flex items-center justify-center shadow-lg shadow-primary/25">
+                <Shield className="w-6 h-6 text-primary-foreground" />
+              </div>
+              <div>
+                <h1 className="font-bold text-xl">Admin Control Center</h1>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CircleDot className="w-3 h-3 text-green-500 animate-pulse" />
+                  <span>System Online</span>
+                  <span className="text-border">•</span>
+                  <span>{currentTime.toLocaleTimeString()}</span>
+                </div>
+              </div>
             </div>
-            <div>
-              <h1 className="font-bold text-lg">Admin Dashboard</h1>
-              <p className="text-xs text-muted-foreground">MediFlow Control Center</p>
+            <div className="flex items-center gap-3">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="gap-2"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button variant="ghost" onClick={handleLogout} size="sm" className="gap-2 text-muted-foreground hover:text-destructive">
+                <LogOut className="w-4 h-4" />
+                Logout
+              </Button>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={handleRefresh}
-              disabled={refreshing}
-            >
-              <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button variant="outline" onClick={handleLogout} size="sm">
-              <LogOut className="w-4 h-4 mr-2" />
-              Logout
-            </Button>
           </div>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 space-y-6">
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20">
+      <main className="container mx-auto px-6 py-8 space-y-8">
+        {/* Pending Approvals Alert */}
+        {pendingUsers.length > 0 && (
+          <Card className="border-amber-500/50 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Total Patients</p>
-                  <p className="text-2xl font-bold">{stats.totalPatients}</p>
-                </div>
-                <Users className="w-8 h-8 text-blue-500" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-purple-500/10 to-transparent border-purple-500/20">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Total Staff</p>
-                  <p className="text-2xl font-bold">{stats.totalStaff}</p>
-                </div>
-                <Users className="w-8 h-8 text-purple-500" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-green-500/10 to-transparent border-green-500/20">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Active Shifts</p>
-                  <p className="text-2xl font-bold">{stats.activeShifts}</p>
-                </div>
-                <Activity className="w-8 h-8 text-green-500" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-500/20">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Pending Approvals</p>
-                  <p className="text-2xl font-bold">{stats.pendingApprovals}</p>
-                </div>
-                <AlertCircle className="w-8 h-8 text-orange-500" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Quick Stats & Today's Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* System Overview */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <TrendingUp className="w-4 h-4" />
-                System Overview
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center justify-between p-2 rounded-lg bg-blue-500/10">
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-blue-500" />
-                  <span className="text-sm">Patients</span>
-                </div>
-                <span className="font-bold text-blue-600">{stats.totalPatients}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded-lg bg-green-500/10">
-                <div className="flex items-center gap-2">
-                  <CalendarDays className="w-4 h-4 text-green-500" />
-                  <span className="text-sm">Today's Appointments</span>
-                </div>
-                <span className="font-bold text-green-600">{appointmentStats.total}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded-lg bg-purple-500/10">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-purple-500" />
-                  <span className="text-sm">Staff Members</span>
-                </div>
-                <span className="font-bold text-purple-600">{stats.totalStaff}</span>
-              </div>
-              <div className="flex items-center justify-between p-2 rounded-lg bg-orange-500/10">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-orange-500" />
-                  <span className="text-sm">Active Shifts Now</span>
-                </div>
-                <span className="font-bold text-orange-600">{stats.activeShifts}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Today's Appointments */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <CalendarDays className="w-4 h-4" />
-                Today's Appointments
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="text-center">
-                <p className="text-3xl font-bold">{appointmentStats.total}</p>
-                <p className="text-xs text-muted-foreground">Total Appointments</p>
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Pending</span>
-                  <span className="font-medium text-yellow-600">{appointmentStats.pending}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Confirmed</span>
-                  <span className="font-medium text-blue-600">{appointmentStats.confirmed}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Completed</span>
-                  <span className="font-medium text-green-600">{appointmentStats.completed}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Cancelled</span>
-                  <span className="font-medium text-red-600">{appointmentStats.cancelled}</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Staff Breakdown */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <PieChart className="w-4 h-4" />
-                Staff Breakdown
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="space-y-3">
-                <div>
-                  <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="flex items-center gap-2">
-                      <Stethoscope className="w-3 h-3 text-blue-500" />
-                      Doctors
-                    </span>
-                    <span className="font-medium">{stats.totalDoctors}</span>
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-amber-500/20 rounded-xl flex items-center justify-center">
+                    <AlertCircle className="w-6 h-6 text-amber-600" />
                   </div>
-                  <Progress value={stats.totalStaff > 0 ? (stats.totalDoctors / stats.totalStaff) * 100 : 0} className="h-2" />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="flex items-center gap-2">
-                      <UserCheck className="w-3 h-3 text-green-500" />
-                      Nurses
-                    </span>
-                    <span className="font-medium">{stats.totalNurses}</span>
-                  </div>
-                  <Progress value={stats.totalStaff > 0 ? (stats.totalNurses / stats.totalStaff) * 100 : 0} className="h-2" />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-sm mb-1">
-                    <span className="flex items-center gap-2">
-                      <Users className="w-3 h-3 text-purple-500" />
-                      Receptionists
-                    </span>
-                    <span className="font-medium">{stats.totalReceptionists}</span>
-                  </div>
-                  <Progress value={stats.totalStaff > 0 ? (stats.totalReceptionists / stats.totalStaff) * 100 : 0} className="h-2" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Patients */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <UserPlus className="w-4 h-4" />
-              Recent Patient Registrations
-            </CardTitle>
-            <CardDescription>Latest patients added to the system</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recentPatients.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">No recent patients</p>
-            ) : (
-              <div className="space-y-2">
-                {recentPatients.map((patient) => (
-                  <div key={patient.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                        <span className="text-xs font-medium">{patient.full_name?.charAt(0) || "?"}</span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">{patient.full_name}</p>
-                        <p className="text-xs text-muted-foreground capitalize">{patient.gender}</p>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(patient.created_at).toLocaleDateString()}
+                  <div>
+                    <p className="font-semibold text-amber-800 dark:text-amber-400">
+                      {pendingUsers.length} Pending Approval{pendingUsers.length > 1 ? 's' : ''}
+                    </p>
+                    <p className="text-sm text-amber-700/80 dark:text-amber-500/80">
+                      New staff registrations require your review
                     </p>
                   </div>
-                ))}
+                </div>
+                <Button 
+                  variant="outline" 
+                  className="border-amber-500/50 text-amber-700 hover:bg-amber-500/10"
+                  onClick={() => document.getElementById('pending-tab')?.click()}
+                >
+                  Review Now
+                  <ArrowUpRight className="w-4 h-4 ml-2" />
+                </Button>
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
 
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent" />
+            <CardContent className="p-6 relative">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">Total Patients</p>
+                  <p className="text-3xl font-bold tracking-tight">{stats.totalPatients}</p>
+                  <div className="flex items-center gap-1 text-xs text-emerald-600">
+                    <TrendingUp className="w-3 h-3" />
+                    <span>Active records</span>
+                  </div>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Users className="w-6 h-6 text-blue-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-        {/* Main Content */}
-        <Tabs defaultValue="pending" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-grid">
-            <TabsTrigger value="pending" className="gap-2">
-              <AlertCircle className="w-4 h-4" />
-              Pending ({pendingUsers.length})
-            </TabsTrigger>
-            <TabsTrigger value="doctors" className="gap-2">
-              <Stethoscope className="w-4 h-4" />
-              Doctors
-            </TabsTrigger>
-            <TabsTrigger value="nurses" className="gap-2">
-              <UserCheck className="w-4 h-4" />
-              Nurses
-            </TabsTrigger>
-            <TabsTrigger value="receptionists" className="gap-2">
-              <Users className="w-4 h-4" />
-              Receptionists
-            </TabsTrigger>
-            <TabsTrigger value="shifts" className="gap-2">
-              <Clock className="w-4 h-4" />
-              Shifts
-            </TabsTrigger>
-          </TabsList>
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-transparent" />
+            <CardContent className="p-6 relative">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">Total Staff</p>
+                  <p className="text-3xl font-bold tracking-tight">{stats.totalStaff}</p>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-blue-600">{stats.totalDoctors} Doctors</span>
+                    <span className="text-border">•</span>
+                    <span className="text-emerald-600">{stats.totalNurses} Nurses</span>
+                  </div>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-violet-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Briefcase className="w-6 h-6 text-violet-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-          {/* Pending Approvals */}
-          <TabsContent value="pending" className="space-y-4">
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent" />
+            <CardContent className="p-6 relative">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">Active Shifts</p>
+                  <p className="text-3xl font-bold tracking-tight">{stats.activeShifts}</p>
+                  <div className="flex items-center gap-1 text-xs text-emerald-600">
+                    <Zap className="w-3 h-3" />
+                    <span>Currently working</span>
+                  </div>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Activity className="w-6 h-6 text-emerald-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="group hover:shadow-lg transition-all duration-300 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 to-transparent" />
+            <CardContent className="p-6 relative">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">Today's Appointments</p>
+                  <p className="text-3xl font-bold tracking-tight">{appointmentStats.total}</p>
+                  <div className="flex items-center gap-1 text-xs text-orange-600">
+                    <CalendarDays className="w-3 h-3" />
+                    <span>{appointmentStats.completed} completed</span>
+                  </div>
+                </div>
+                <div className="w-12 h-12 rounded-2xl bg-orange-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <Calendar className="w-6 h-6 text-orange-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column - Stats Overview */}
+          <div className="space-y-6">
+            {/* Appointment Breakdown */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertCircle className="w-5 h-5 text-orange-500" />
-                  Pending Approvals
-                </CardTitle>
-                <CardDescription>Review and approve new staff registrations</CardDescription>
+              <CardHeader className="pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center">
+                    <BarChart3 className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Appointment Overview</CardTitle>
+                    <CardDescription>Today's schedule breakdown</CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <p className="text-2xl font-bold text-amber-600">{appointmentStats.pending}</p>
+                    <p className="text-xs text-amber-700/80">Pending</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                    <p className="text-2xl font-bold text-blue-600">{appointmentStats.confirmed}</p>
+                    <p className="text-xs text-blue-700/80">Confirmed</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <p className="text-2xl font-bold text-emerald-600">{appointmentStats.completed}</p>
+                    <p className="text-xs text-emerald-700/80">Completed</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                    <p className="text-2xl font-bold text-red-600">{appointmentStats.cancelled}</p>
+                    <p className="text-xs text-red-700/80">Cancelled</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Staff Breakdown */}
+            <Card>
+              <CardHeader className="pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500/20 to-violet-500/10 flex items-center justify-center">
+                    <Users className="w-5 h-5 text-violet-600" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Staff Distribution</CardTitle>
+                    <CardDescription>By role breakdown</CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <Stethoscope className="w-4 h-4 text-blue-600" />
+                        <span className="text-sm font-medium">Doctors</span>
+                      </div>
+                      <span className="text-sm font-bold text-blue-600">{stats.totalDoctors}</span>
+                    </div>
+                    <Progress 
+                      value={stats.totalStaff > 0 ? (stats.totalDoctors / stats.totalStaff) * 100 : 0} 
+                      className="h-2 bg-blue-100 dark:bg-blue-950"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <Heart className="w-4 h-4 text-emerald-600" />
+                        <span className="text-sm font-medium">Nurses</span>
+                      </div>
+                      <span className="text-sm font-bold text-emerald-600">{stats.totalNurses}</span>
+                    </div>
+                    <Progress 
+                      value={stats.totalStaff > 0 ? (stats.totalNurses / stats.totalStaff) * 100 : 0} 
+                      className="h-2 bg-emerald-100 dark:bg-emerald-950"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <User className="w-4 h-4 text-violet-600" />
+                        <span className="text-sm font-medium">Receptionists</span>
+                      </div>
+                      <span className="text-sm font-bold text-violet-600">{stats.totalReceptionists}</span>
+                    </div>
+                    <Progress 
+                      value={stats.totalStaff > 0 ? (stats.totalReceptionists / stats.totalStaff) * 100 : 0} 
+                      className="h-2 bg-violet-100 dark:bg-violet-950"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Recent Patients */}
+            <Card>
+              <CardHeader className="pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/10 flex items-center justify-center">
+                    <UserPlus className="w-5 h-5 text-emerald-600" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Recent Registrations</CardTitle>
+                    <CardDescription>Latest patient records</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
-                {pendingUsers.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <UserCheck className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No pending approvals</p>
-                  </div>
+                {recentPatients.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">No recent patients</p>
                 ) : (
                   <div className="space-y-3">
-                    {pendingUsers.map((user) => (
-                      <div
-                        key={user.id}
-                        className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-medium">
-                              {user.profiles?.full_name?.charAt(0) || "?"}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium">{user.profiles?.full_name || "Unknown"}</p>
-                            <p className="text-sm text-muted-foreground">{user.profiles?.email}</p>
-                          </div>
-                          <Badge variant="outline" className={getRoleBadgeColor(user.role)}>
-                            {user.role}
-                          </Badge>
+                    {recentPatients.slice(0, 5).map((patient) => (
+                      <div key={patient.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                        <Avatar className="w-9 h-9">
+                          <AvatarFallback className={patient.gender === 'male' ? 'bg-blue-500/10 text-blue-600' : 'bg-pink-500/10 text-pink-600'}>
+                            {patient.full_name?.charAt(0) || "?"}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{patient.full_name}</p>
+                          <p className="text-xs text-muted-foreground capitalize">{patient.gender}</p>
                         </div>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => handleApprove(user.user_id)}
-                            className="bg-green-500 hover:bg-green-600"
-                          >
-                            <CheckCircle className="w-4 h-4 mr-1" />
-                            Approve
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleReject(user.user_id)}
-                          >
-                            <XCircle className="w-4 h-4 mr-1" />
-                            Reject
-                          </Button>
-                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(patient.created_at).toLocaleDateString()}
+                        </p>
                       </div>
                     ))}
                   </div>
                 )}
               </CardContent>
             </Card>
-          </TabsContent>
+          </div>
 
-          {/* Doctors */}
-          <TabsContent value="doctors" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Stethoscope className="w-5 h-5 text-blue-500" />
-                  Doctors ({doctors.length})
-                </CardTitle>
-                <CardDescription>All registered doctors in the clinic</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {doctors.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Stethoscope className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No doctors registered</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {doctors.map((doctor) => (
-                      <div
-                        key={doctor.id}
-                        className="flex items-center justify-between p-4 rounded-lg border bg-card"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center">
-                            <span className="text-sm font-medium text-blue-600">
-                              {doctor.full_name?.charAt(0) || "?"}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium">Dr. {doctor.full_name}</p>
-                            <p className="text-sm text-muted-foreground">{doctor.specialty}</p>
-                            {doctor.email && (
-                              <p className="text-xs text-muted-foreground">{doctor.email}</p>
-                            )}
-                          </div>
-                        </div>
-                        <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">
-                          Doctor
-                        </Badge>
+          {/* Right Column - Tabs Content */}
+          <div className="lg:col-span-2">
+            <Tabs defaultValue="pending" className="space-y-6">
+              <TabsList className="grid w-full grid-cols-5 bg-muted/50 p-1 h-auto">
+                <TabsTrigger 
+                  id="pending-tab"
+                  value="pending" 
+                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
+                >
+                  <AlertCircle className="w-4 h-4" />
+                  <span className="hidden sm:inline">Pending</span>
+                  {pendingUsers.length > 0 && (
+                    <Badge variant="secondary" className="ml-1 bg-amber-500/20 text-amber-700 text-xs px-1.5">
+                      {pendingUsers.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="doctors" 
+                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
+                >
+                  <Stethoscope className="w-4 h-4" />
+                  <span className="hidden sm:inline">Doctors</span>
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="nurses" 
+                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
+                >
+                  <Heart className="w-4 h-4" />
+                  <span className="hidden sm:inline">Nurses</span>
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="receptionists" 
+                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
+                >
+                  <User className="w-4 h-4" />
+                  <span className="hidden sm:inline">Reception</span>
+                </TabsTrigger>
+                <TabsTrigger 
+                  value="shifts" 
+                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
+                >
+                  <Clock className="w-4 h-4" />
+                  <span className="hidden sm:inline">Shifts</span>
+                </TabsTrigger>
+              </TabsList>
+
+              {/* Pending Approvals */}
+              <TabsContent value="pending" className="space-y-4 mt-6">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
+                        <AlertCircle className="w-5 h-5 text-amber-600" />
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Nurses */}
-          <TabsContent value="nurses" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-green-500" />
-                  Nurses ({nurses.length})
-                </CardTitle>
-                <CardDescription>All registered nurses</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {nurses.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <UserCheck className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No nurses registered</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {nurses.map((nurse) => (
-                      <div
-                        key={nurse.id}
-                        className="flex items-center justify-between p-4 rounded-lg border bg-card"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="relative">
-                            <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center">
-                              <span className="text-sm font-medium text-green-600">
-                                {nurse.full_name?.charAt(0) || "?"}
-                              </span>
-                            </div>
-                            {isUserOnShift(nurse.user_id) && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
-                            )}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">{nurse.full_name}</p>
-                              {isUserOnShift(nurse.user_id) && (
-                                <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
-                                  <Activity className="w-3 h-3 mr-1" />
-                                  On Shift
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground">{nurse.email}</p>
-                            {nurse.specialization && (
-                              <p className="text-xs text-muted-foreground">{nurse.specialization}</p>
-                            )}
-                          </div>
-                        </div>
-                        <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
-                          Nurse
-                        </Badge>
+                      <div>
+                        <CardTitle>Pending Approvals</CardTitle>
+                        <CardDescription>Review and approve new staff registrations</CardDescription>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Receptionists */}
-          <TabsContent value="receptionists" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="w-5 h-5 text-purple-500" />
-                  Receptionists ({receptionists.length})
-                </CardTitle>
-                <CardDescription>All registered receptionists</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {receptionists.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Users className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No receptionists registered</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {receptionists.map((receptionist) => (
-                      <div
-                        key={receptionist.id}
-                        className="flex items-center justify-between p-4 rounded-lg border bg-card"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="relative">
-                            <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center">
-                              <span className="text-sm font-medium text-purple-600">
-                                {receptionist.full_name?.charAt(0) || "?"}
-                              </span>
-                            </div>
-                            {isUserOnShift(receptionist.user_id) && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full" />
-                            )}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">{receptionist.full_name}</p>
-                              {isUserOnShift(receptionist.user_id) && (
-                                <Badge variant="outline" className="bg-green-500/10 text-green-600 text-xs">
-                                  <Activity className="w-3 h-3 mr-1" />
-                                  On Shift
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground">{receptionist.email}</p>
-                            {receptionist.desk_location && (
-                              <p className="text-xs text-muted-foreground">Desk: {receptionist.desk_location}</p>
-                            )}
-                          </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {pendingUsers.length === 0 ? (
+                      <div className="text-center py-12">
+                        <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
+                          <CheckCircle className="w-8 h-8 text-emerald-600" />
                         </div>
-                        <Badge variant="outline" className="bg-purple-500/10 text-purple-500 border-purple-500/20">
-                          Receptionist
-                        </Badge>
+                        <p className="font-medium text-emerald-700 dark:text-emerald-400">All caught up!</p>
+                        <p className="text-sm text-muted-foreground mt-1">No pending approvals at this time</p>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Shifts */}
-          <TabsContent value="shifts" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-blue-500" />
-                  Today's Shifts
-                </CardTitle>
-                <CardDescription>Monitor staff working hours</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {shifts.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No shifts recorded today</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {shifts.map((shift) => {
-                      const user = users.find((u) => u.user_id === shift.staff_id);
-                      const startTime = new Date(shift.start_time);
-                      const endTime = shift.end_time ? new Date(shift.end_time) : null;
-                      const isActive = !shift.end_time;
-
-                      return (
-                        <div
-                          key={shift.id}
-                          className={`flex items-center justify-between p-4 rounded-lg border ${
-                            isActive ? "bg-green-500/5 border-green-500/20" : "bg-card"
-                          }`}
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="relative">
-                              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                                <span className="text-sm font-medium">
-                                  {user?.profiles?.full_name?.charAt(0) || "?"}
-                                </span>
+                    ) : (
+                      <div className="space-y-4">
+                        {pendingUsers.map((user) => {
+                          const roleConfig = getRoleConfig(user.role);
+                          const RoleIcon = roleConfig.icon;
+                          return (
+                            <div
+                              key={user.id}
+                              className={`p-4 rounded-xl border-2 border-dashed bg-gradient-to-r ${roleConfig.gradient} hover:border-solid transition-all`}
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="flex items-start gap-4">
+                                  <Avatar className="w-12 h-12 border-2 border-background shadow-sm">
+                                    <AvatarFallback className={`${roleConfig.bg} ${roleConfig.color}`}>
+                                      {user.profiles?.full_name?.charAt(0) || "?"}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                      <p className="font-semibold">{user.profiles?.full_name || "Unknown"}</p>
+                                      <Badge className={`${roleConfig.bg} ${roleConfig.color} ${roleConfig.border} border`}>
+                                        <RoleIcon className="w-3 h-3 mr-1" />
+                                        {user.role}
+                                      </Badge>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                      <Mail className="w-3.5 h-3.5" />
+                                      <span>{user.profiles?.email}</span>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                      <Clock className="w-3 h-3" />
+                                      <span>Requested {new Date(user.created_at).toLocaleDateString()}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleApprove(user.user_id)}
+                                    className="bg-emerald-600 hover:bg-emerald-700 shadow-sm"
+                                  >
+                                    <CheckCircle className="w-4 h-4 mr-1" />
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleReject(user.user_id)}
+                                    className="border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                                  >
+                                    <XCircle className="w-4 h-4 mr-1" />
+                                    Reject
+                                  </Button>
+                                </div>
                               </div>
-                              {isActive && (
-                                <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-background rounded-full animate-pulse" />
-                              )}
                             </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <p className="font-medium">{user?.profiles?.full_name || "Unknown"}</p>
-                                <Badge variant="outline" className={getRoleBadgeColor(shift.role)}>
-                                  {shift.role}
-                                </Badge>
-                              </div>
-                              <p className="text-sm text-muted-foreground">
-                                Started: {startTime.toLocaleTimeString()}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            {isActive ? (
-                              <Badge className="bg-green-500">
-                                <Activity className="w-3 h-3 mr-1" />
-                                Working
-                              </Badge>
-                            ) : (
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Doctors */}
+              <TabsContent value="doctors" className="space-y-4 mt-6">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center">
+                          <Stethoscope className="w-5 h-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <CardTitle>Doctors</CardTitle>
+                          <CardDescription>{doctors.length} registered doctors</CardDescription>
+                        </div>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {doctors.length === 0 ? (
+                      <div className="text-center py-12">
+                        <Stethoscope className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
+                        <p className="text-muted-foreground">No doctors registered</p>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4">
+                        {doctors.map((doctor) => (
+                          <div
+                            key={doctor.id}
+                            className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-blue-500/5 to-transparent hover:shadow-md transition-all"
+                          >
+                            <div className="flex items-center gap-4">
+                              <Avatar className="w-12 h-12 border-2 border-blue-200">
+                                <AvatarFallback className="bg-blue-500/10 text-blue-600 font-semibold">
+                                  {doctor.full_name?.charAt(0) || "?"}
+                                </AvatarFallback>
+                              </Avatar>
                               <div>
-                                <p className="text-sm font-medium">
-                                  Ended: {endTime?.toLocaleTimeString()}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  Duration:{" "}
-                                  {endTime
-                                    ? `${Math.round((endTime.getTime() - startTime.getTime()) / 60000)} min`
-                                    : "-"}
-                                </p>
+                                <p className="font-semibold">Dr. {doctor.full_name}</p>
+                                <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
+                                  <span className="flex items-center gap-1">
+                                    <Briefcase className="w-3.5 h-3.5" />
+                                    {doctor.specialty}
+                                  </span>
+                                  {doctor.email && (
+                                    <span className="flex items-center gap-1">
+                                      <Mail className="w-3.5 h-3.5" />
+                                      {doctor.email}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            )}
+                            </div>
+                            <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20">
+                              <Stethoscope className="w-3 h-3 mr-1" />
+                              Doctor
+                            </Badge>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Nurses */}
+              <TabsContent value="nurses" className="space-y-4 mt-6">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+                        <Heart className="w-5 h-5 text-emerald-600" />
+                      </div>
+                      <div>
+                        <CardTitle>Nurses</CardTitle>
+                        <CardDescription>{nurses.length} registered nurses</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {nurses.length === 0 ? (
+                      <div className="text-center py-12">
+                        <Heart className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
+                        <p className="text-muted-foreground">No nurses registered</p>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4">
+                        {nurses.map((nurse) => {
+                          const onShift = isUserOnShift(nurse.user_id);
+                          return (
+                            <div
+                              key={nurse.id}
+                              className={`flex items-center justify-between p-4 rounded-xl border transition-all hover:shadow-md ${
+                                onShift ? 'bg-gradient-to-r from-emerald-500/10 to-transparent border-emerald-500/30' : 'bg-gradient-to-r from-emerald-500/5 to-transparent'
+                              }`}
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className="relative">
+                                  <Avatar className="w-12 h-12 border-2 border-emerald-200">
+                                    <AvatarFallback className="bg-emerald-500/10 text-emerald-600 font-semibold">
+                                      {nurse.full_name?.charAt(0) || "?"}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  {onShift && (
+                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-semibold">{nurse.full_name}</p>
+                                    {onShift && (
+                                      <Badge className="bg-emerald-500 text-white text-xs">
+                                        <Activity className="w-3 h-3 mr-1" />
+                                        On Shift
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
+                                    {nurse.email && (
+                                      <span className="flex items-center gap-1">
+                                        <Mail className="w-3.5 h-3.5" />
+                                        {nurse.email}
+                                      </span>
+                                    )}
+                                    {nurse.specialization && (
+                                      <span className="flex items-center gap-1">
+                                        <Briefcase className="w-3.5 h-3.5" />
+                                        {nurse.specialization}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                                <Heart className="w-3 h-3 mr-1" />
+                                Nurse
+                              </Badge>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Receptionists */}
+              <TabsContent value="receptionists" className="space-y-4 mt-6">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center">
+                        <User className="w-5 h-5 text-violet-600" />
+                      </div>
+                      <div>
+                        <CardTitle>Receptionists</CardTitle>
+                        <CardDescription>{receptionists.length} registered receptionists</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {receptionists.length === 0 ? (
+                      <div className="text-center py-12">
+                        <User className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
+                        <p className="text-muted-foreground">No receptionists registered</p>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4">
+                        {receptionists.map((receptionist) => {
+                          const onShift = isUserOnShift(receptionist.user_id);
+                          return (
+                            <div
+                              key={receptionist.id}
+                              className={`flex items-center justify-between p-4 rounded-xl border transition-all hover:shadow-md ${
+                                onShift ? 'bg-gradient-to-r from-violet-500/10 to-transparent border-violet-500/30' : 'bg-gradient-to-r from-violet-500/5 to-transparent'
+                              }`}
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className="relative">
+                                  <Avatar className="w-12 h-12 border-2 border-violet-200">
+                                    <AvatarFallback className="bg-violet-500/10 text-violet-600 font-semibold">
+                                      {receptionist.full_name?.charAt(0) || "?"}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  {onShift && (
+                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-semibold">{receptionist.full_name}</p>
+                                    {onShift && (
+                                      <Badge className="bg-emerald-500 text-white text-xs">
+                                        <Activity className="w-3 h-3 mr-1" />
+                                        On Shift
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
+                                    {receptionist.email && (
+                                      <span className="flex items-center gap-1">
+                                        <Mail className="w-3.5 h-3.5" />
+                                        {receptionist.email}
+                                      </span>
+                                    )}
+                                    {receptionist.desk_location && (
+                                      <span className="flex items-center gap-1">
+                                        <MapPin className="w-3.5 h-3.5" />
+                                        {receptionist.desk_location}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <Badge className="bg-violet-500/10 text-violet-600 border-violet-500/20">
+                                <User className="w-3 h-3 mr-1" />
+                                Receptionist
+                              </Badge>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Shifts */}
+              <TabsContent value="shifts" className="space-y-4 mt-6">
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+                        <Clock className="w-5 h-5 text-primary" />
+                      </div>
+                      <div>
+                        <CardTitle>Today's Shifts</CardTitle>
+                        <CardDescription>Monitor staff working hours in real-time</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {shifts.length === 0 ? (
+                      <div className="text-center py-12">
+                        <Clock className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
+                        <p className="text-muted-foreground">No shifts recorded today</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {shifts.map((shift) => {
+                          const user = users.find((u) => u.user_id === shift.staff_id);
+                          const startTime = new Date(shift.start_time);
+                          const endTime = shift.end_time ? new Date(shift.end_time) : null;
+                          const isActive = !shift.end_time;
+                          const roleConfig = getRoleConfig(shift.role);
+                          const RoleIcon = roleConfig.icon;
+
+                          return (
+                            <div
+                              key={shift.id}
+                              className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
+                                isActive 
+                                  ? 'bg-gradient-to-r from-emerald-500/10 to-transparent border-emerald-500/30 shadow-sm' 
+                                  : 'bg-muted/30'
+                              }`}
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className="relative">
+                                  <Avatar className="w-12 h-12 border-2 border-background shadow-sm">
+                                    <AvatarFallback className={`${roleConfig.bg} ${roleConfig.color}`}>
+                                      {user?.profiles?.full_name?.charAt(0) || "?"}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  {isActive && (
+                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className="font-semibold">{user?.profiles?.full_name || "Unknown"}</p>
+                                    <Badge className={`${roleConfig.bg} ${roleConfig.color} ${roleConfig.border} border text-xs`}>
+                                      <RoleIcon className="w-3 h-3 mr-1" />
+                                      {shift.role}
+                                    </Badge>
+                                  </div>
+                                  <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
+                                    <span className="flex items-center gap-1">
+                                      <Timer className="w-3.5 h-3.5" />
+                                      Started: {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                {isActive ? (
+                                  <div className="space-y-1">
+                                    <Badge className="bg-emerald-500 text-white shadow-sm">
+                                      <Activity className="w-3 h-3 mr-1 animate-pulse" />
+                                      Active
+                                    </Badge>
+                                    <p className="text-xs text-muted-foreground">
+                                      Duration: {getShiftDuration(shift.start_time)}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1">
+                                    <p className="text-sm font-medium">
+                                      Ended: {endTime?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                      Duration:{" "}
+                                      {endTime
+                                        ? `${Math.floor((endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60))}h ${Math.floor(((endTime.getTime() - startTime.getTime()) % (1000 * 60 * 60)) / (1000 * 60))}m`
+                                        : "-"}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </div>
+        </div>
       </main>
     </div>
   );
