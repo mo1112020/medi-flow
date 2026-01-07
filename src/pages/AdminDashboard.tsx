@@ -19,7 +19,14 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
+  TrendingUp,
+  UserPlus,
+  CalendarDays,
+  FileText,
+  RefreshCw,
+  PieChart,
 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 
 interface UserRole {
   id: string;
@@ -83,12 +90,35 @@ interface Stats {
   activeShifts: number;
 }
 
+interface RecentPatient {
+  id: string;
+  full_name: string;
+  created_at: string;
+  gender: string;
+}
+
+interface AppointmentStats {
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  total: number;
+}
+
 const AdminDashboard = () => {
   const [users, setUsers] = useState<UserRole[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [nurses, setNurses] = useState<Nurse[]>([]);
   const [receptionists, setReceptionists] = useState<Receptionist[]>([]);
+  const [recentPatients, setRecentPatients] = useState<RecentPatient[]>([]);
+  const [appointmentStats, setAppointmentStats] = useState<AppointmentStats>({
+    pending: 0,
+    confirmed: 0,
+    completed: 0,
+    cancelled: 0,
+    total: 0,
+  });
   const [stats, setStats] = useState<Stats>({
     totalPatients: 0,
     totalDoctors: 0,
@@ -100,6 +130,7 @@ const AdminDashboard = () => {
     activeShifts: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -112,7 +143,8 @@ const AdminDashboard = () => {
     fetchData();
   }, [navigate]);
 
-  const fetchData = async () => {
+  const fetchData = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
     try {
       const adminToken = localStorage.getItem("adminToken");
       
@@ -129,6 +161,14 @@ const AdminDashboard = () => {
       setDoctors(data.doctors || []);
       setNurses(data.nurses || []);
       setReceptionists(data.receptionists || []);
+      setRecentPatients(data.recentPatients || []);
+      setAppointmentStats(data.appointmentStats || {
+        pending: 0,
+        confirmed: 0,
+        completed: 0,
+        cancelled: 0,
+        total: 0,
+      });
     } catch (error: any) {
       toast({
         title: "Error",
@@ -137,7 +177,12 @@ const AdminDashboard = () => {
       });
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  };
+
+  const handleRefresh = () => {
+    fetchData(true);
   };
 
   const handleApprove = async (userId: string) => {
@@ -248,16 +293,27 @@ const AdminDashboard = () => {
               <p className="text-xs text-muted-foreground">MediFlow Control Center</p>
             </div>
           </div>
-          <Button variant="outline" onClick={handleLogout} size="sm">
-            <LogOut className="w-4 h-4 mr-2" />
-            Logout
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleRefresh}
+              disabled={refreshing}
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Button variant="outline" onClick={handleLogout} size="sm">
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </div>
       </header>
 
       <main className="container mx-auto px-4 py-6 space-y-6">
         {/* Stats Grid */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="bg-gradient-to-br from-blue-500/10 to-transparent border-blue-500/20">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -280,6 +336,17 @@ const AdminDashboard = () => {
               </div>
             </CardContent>
           </Card>
+          <Card className="bg-gradient-to-br from-green-500/10 to-transparent border-green-500/20">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Active Shifts</p>
+                  <p className="text-2xl font-bold">{stats.activeShifts}</p>
+                </div>
+                <Activity className="w-8 h-8 text-green-500" />
+              </div>
+            </CardContent>
+          </Card>
           <Card className="bg-gradient-to-br from-orange-500/10 to-transparent border-orange-500/20">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -292,6 +359,151 @@ const AdminDashboard = () => {
             </CardContent>
           </Card>
         </div>
+
+        {/* Quick Actions & Today's Overview */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Quick Actions */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <TrendingUp className="w-4 h-4" />
+                Quick Actions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/patients')}>
+                <UserPlus className="w-4 h-4 mr-2" />
+                View All Patients
+              </Button>
+              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/appointments')}>
+                <CalendarDays className="w-4 h-4 mr-2" />
+                View Appointments
+              </Button>
+              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/staff')}>
+                <Users className="w-4 h-4 mr-2" />
+                Manage Staff
+              </Button>
+              <Button variant="outline" size="sm" className="w-full justify-start" onClick={() => navigate('/reports')}>
+                <FileText className="w-4 h-4 mr-2" />
+                View Reports
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Today's Appointments */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <CalendarDays className="w-4 h-4" />
+                Today's Appointments
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="text-center">
+                <p className="text-3xl font-bold">{appointmentStats.total}</p>
+                <p className="text-xs text-muted-foreground">Total Appointments</p>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Pending</span>
+                  <span className="font-medium text-yellow-600">{appointmentStats.pending}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Confirmed</span>
+                  <span className="font-medium text-blue-600">{appointmentStats.confirmed}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Completed</span>
+                  <span className="font-medium text-green-600">{appointmentStats.completed}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Cancelled</span>
+                  <span className="font-medium text-red-600">{appointmentStats.cancelled}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Staff Breakdown */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <PieChart className="w-4 h-4" />
+                Staff Breakdown
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="flex items-center gap-2">
+                      <Stethoscope className="w-3 h-3 text-blue-500" />
+                      Doctors
+                    </span>
+                    <span className="font-medium">{stats.totalDoctors}</span>
+                  </div>
+                  <Progress value={stats.totalStaff > 0 ? (stats.totalDoctors / stats.totalStaff) * 100 : 0} className="h-2" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="flex items-center gap-2">
+                      <UserCheck className="w-3 h-3 text-green-500" />
+                      Nurses
+                    </span>
+                    <span className="font-medium">{stats.totalNurses}</span>
+                  </div>
+                  <Progress value={stats.totalStaff > 0 ? (stats.totalNurses / stats.totalStaff) * 100 : 0} className="h-2" />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-3 h-3 text-purple-500" />
+                      Receptionists
+                    </span>
+                    <span className="font-medium">{stats.totalReceptionists}</span>
+                  </div>
+                  <Progress value={stats.totalStaff > 0 ? (stats.totalReceptionists / stats.totalStaff) * 100 : 0} className="h-2" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Patients */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <UserPlus className="w-4 h-4" />
+              Recent Patient Registrations
+            </CardTitle>
+            <CardDescription>Latest patients added to the system</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {recentPatients.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No recent patients</p>
+            ) : (
+              <div className="space-y-2">
+                {recentPatients.map((patient) => (
+                  <div key={patient.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <span className="text-xs font-medium">{patient.full_name?.charAt(0) || "?"}</span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{patient.full_name}</p>
+                        <p className="text-xs text-muted-foreground capitalize">{patient.gender}</p>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(patient.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
 
         {/* Main Content */}
         <Tabs defaultValue="pending" className="space-y-4">

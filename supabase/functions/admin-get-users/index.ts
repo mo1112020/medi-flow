@@ -148,6 +148,35 @@ serve(async (req) => {
     const activeReceptionistShifts = receptionistShifts?.filter(s => !s.end_time).length || 0;
     const activeShifts = activeNurseShifts + activeReceptionistShifts;
 
+    // Get recent patients (last 5)
+    const { data: recentPatients, error: recentPatientsError } = await supabase
+      .from("patients")
+      .select("id, full_name, created_at, gender")
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    if (recentPatientsError) {
+      console.error("Error fetching recent patients:", recentPatientsError);
+    }
+
+    // Get appointment statistics
+    const { data: allAppointments, error: appointmentsError } = await supabase
+      .from("appointments")
+      .select("status")
+      .eq("appointment_date", today);
+
+    if (appointmentsError) {
+      console.error("Error fetching appointments:", appointmentsError);
+    }
+
+    const appointmentStats = {
+      pending: allAppointments?.filter(a => a.status === "pending").length || 0,
+      confirmed: allAppointments?.filter(a => a.status === "confirmed").length || 0,
+      completed: allAppointments?.filter(a => a.status === "completed").length || 0,
+      cancelled: allAppointments?.filter(a => a.status === "cancelled").length || 0,
+      total: allAppointments?.length || 0,
+    };
+
     console.log("Successfully fetched admin data:", {
       usersCount: usersWithProfiles.length,
       shiftsCount: allShifts.length,
@@ -164,6 +193,8 @@ serve(async (req) => {
         doctors: doctorsList || [],
         nurses: nursesList || [],
         receptionists: receptionistsList || [],
+        recentPatients: recentPatients || [],
+        appointmentStats,
         stats: {
           totalPatients: totalPatients || 0,
           totalDoctors: totalDoctors,
