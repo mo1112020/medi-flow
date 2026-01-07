@@ -1,27 +1,83 @@
 import { useState, useEffect } from "react";
-import { Stethoscope, Heart, Sparkles, Star } from "lucide-react";
+import { Stethoscope, Heart, Sparkles, Star, AlertTriangle, CheckCircle } from "lucide-react";
+
+export type MascotMood = "happy" | "concerned" | "excited" | "thinking" | "neutral";
 
 interface AnimatedMascotProps {
   variant?: "staff" | "admin";
+  systemStatus?: "ok" | "warning" | "error";
+  mood?: MascotMood;
 }
 
-const staffMessages = [
-  { text: "Welcome back, healthcare hero! 💪", emoji: "👋" },
-  { text: "Ready to make a difference today?", emoji: "✨" },
-  { text: "Your patients are waiting for you!", emoji: "🏥" },
-  { text: "Let's provide excellent care together!", emoji: "💙" },
-  { text: "Every patient matters. You matter too!", emoji: "🌟" },
-];
+const staffMessages = {
+  happy: [
+    { text: "Welcome back, healthcare hero! 💪", emoji: "👋" },
+    { text: "Ready to make a difference today?", emoji: "✨" },
+    { text: "Your patients are waiting for you!", emoji: "🏥" },
+    { text: "Let's provide excellent care together!", emoji: "💙" },
+    { text: "Every patient matters. You matter too!", emoji: "🌟" },
+  ],
+  concerned: [
+    { text: "Hmm, something needs attention...", emoji: "🤔" },
+    { text: "Let's check on this issue together", emoji: "🔍" },
+    { text: "Don't worry, we can fix this!", emoji: "💪" },
+  ],
+  excited: [
+    { text: "Amazing work today! 🎉", emoji: "🌟" },
+    { text: "You're doing fantastic!", emoji: "⭐" },
+    { text: "Keep up the great work!", emoji: "🚀" },
+  ],
+  thinking: [
+    { text: "Let me think about this...", emoji: "🤔" },
+    { text: "Processing information...", emoji: "💭" },
+    { text: "Analyzing the situation...", emoji: "🧠" },
+  ],
+  neutral: [
+    { text: "How can I help you today?", emoji: "😊" },
+    { text: "I'm here if you need me!", emoji: "🙋" },
+  ],
+};
 
-const adminMessages = [
-  { text: "Welcome, Commander! 🎖️", emoji: "👋" },
-  { text: "System is running smoothly!", emoji: "✅" },
-  { text: "Ready to manage the clinic?", emoji: "⚙️" },
-  { text: "All systems operational!", emoji: "🚀" },
-  { text: "Your team is counting on you!", emoji: "👥" },
-];
+const adminMessages = {
+  happy: [
+    { text: "Welcome, Commander! 🎖️", emoji: "👋" },
+    { text: "System is running smoothly!", emoji: "✅" },
+    { text: "Ready to manage the clinic?", emoji: "⚙️" },
+    { text: "All systems operational!", emoji: "🚀" },
+    { text: "Your team is counting on you!", emoji: "👥" },
+  ],
+  concerned: [
+    { text: "Alert: System needs attention!", emoji: "⚠️" },
+    { text: "Some issues detected...", emoji: "🔧" },
+    { text: "Let's resolve this together", emoji: "🛠️" },
+  ],
+  excited: [
+    { text: "Excellent performance today!", emoji: "📈" },
+    { text: "The team is thriving!", emoji: "🌟" },
+    { text: "Outstanding results!", emoji: "🏆" },
+  ],
+  thinking: [
+    { text: "Analyzing system status...", emoji: "📊" },
+    { text: "Running diagnostics...", emoji: "🔍" },
+    { text: "Checking all systems...", emoji: "⚙️" },
+  ],
+  neutral: [
+    { text: "Dashboard ready", emoji: "📋" },
+    { text: "Awaiting your commands", emoji: "🎯" },
+  ],
+};
 
-const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
+const getMoodFromStatus = (status?: "ok" | "warning" | "error"): MascotMood => {
+  switch (status) {
+    case "ok": return "happy";
+    case "warning": return "concerned";
+    case "error": return "concerned";
+    default: return "happy";
+  }
+};
+
+const AnimatedMascot = ({ variant = "staff", systemStatus, mood: propMood }: AnimatedMascotProps) => {
+  const computedMood = propMood || getMoodFromStatus(systemStatus);
   const [currentMessage, setCurrentMessage] = useState(0);
   const [isVisible, setIsVisible] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
@@ -32,7 +88,13 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
   const [facingRight, setFacingRight] = useState(true);
   const [isDancing, setIsDancing] = useState(false);
 
-  const messages = variant === "admin" ? adminMessages : staffMessages;
+  const messagesForVariant = variant === "admin" ? adminMessages : staffMessages;
+  const messages = messagesForVariant[computedMood] || messagesForVariant.happy;
+
+  // Determine if mascot should look worried based on mood
+  const isWorried = computedMood === "concerned";
+  const isExcited = computedMood === "excited";
+  const isThinking = computedMood === "thinking";
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -45,6 +107,11 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
 
     return () => clearInterval(interval);
   }, [messages.length]);
+
+  // Reset message index when mood changes
+  useEffect(() => {
+    setCurrentMessage(0);
+  }, [computedMood]);
 
   // Random wave animation
   useEffect(() => {
@@ -218,39 +285,41 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
           >
             {/* Face */}
             <div className="relative" style={{ transform: !facingRight ? 'scaleX(-1)' : '' }}>
-              {/* Eyebrows */}
+              {/* Eyebrows - change based on mood */}
               <div className="flex gap-6 mb-1 justify-center">
                 <div 
                   className={`
                     w-3 h-1 rounded-full bg-slate-800/60
                     transition-all duration-200
-                    ${isHovered ? '-rotate-12 -translate-y-0.5' : 'rotate-0'}
+                    ${isWorried ? 'rotate-12 translate-y-0.5' : isHovered ? '-rotate-12 -translate-y-0.5' : isExcited ? '-rotate-6 -translate-y-1' : 'rotate-0'}
                   `}
                 />
                 <div 
                   className={`
                     w-3 h-1 rounded-full bg-slate-800/60
                     transition-all duration-200
-                    ${isHovered ? 'rotate-12 -translate-y-0.5' : 'rotate-0'}
+                    ${isWorried ? '-rotate-12 translate-y-0.5' : isHovered ? 'rotate-12 -translate-y-0.5' : isExcited ? 'rotate-6 -translate-y-1' : 'rotate-0'}
                   `}
                 />
               </div>
 
-              {/* Eyes */}
+              {/* Eyes - change based on mood */}
               <div className="flex gap-5 mb-1">
                 <div 
                   className={`
                     w-5 h-5 rounded-full bg-white shadow-inner
                     transition-all duration-200
-                    ${isHovered ? 'scale-110' : 'scale-100'}
+                    ${isHovered || isExcited ? 'scale-110' : isWorried ? 'scale-95' : 'scale-100'}
                     ${isWalking ? 'animate-[blink_0.3s_ease-in-out_infinite_alternate]' : ''}
+                    ${isThinking ? 'animate-[lookUp_2s_ease-in-out_infinite]' : ''}
                   `}
                 >
                   <div 
                     className={`
                       w-2.5 h-2.5 rounded-full bg-slate-800 mt-1 ml-1.5
                       transition-all duration-200
-                      ${isHovered ? 'ml-0.5 scale-90' : isWalking ? 'animate-[lookAround_1s_ease-in-out_infinite]' : 'ml-1.5'}
+                      ${isHovered ? 'ml-0.5 scale-90' : isWalking ? 'animate-[lookAround_1s_ease-in-out_infinite]' : isThinking ? 'mt-0.5' : 'ml-1.5'}
+                      ${isWorried ? 'scale-75' : ''}
                     `}
                   >
                     <div className="w-1 h-1 rounded-full bg-white ml-0.5 mt-0.5" />
@@ -260,15 +329,17 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
                   className={`
                     w-5 h-5 rounded-full bg-white shadow-inner
                     transition-all duration-200
-                    ${isHovered ? 'scale-110' : 'scale-100'}
+                    ${isHovered || isExcited ? 'scale-110' : isWorried ? 'scale-95' : 'scale-100'}
                     ${isWalking ? 'animate-[blink_0.3s_ease-in-out_infinite_alternate]' : ''}
+                    ${isThinking ? 'animate-[lookUp_2s_ease-in-out_infinite]' : ''}
                   `}
                 >
                   <div 
                     className={`
                       w-2.5 h-2.5 rounded-full bg-slate-800 mt-1 ml-1.5
                       transition-all duration-200
-                      ${isHovered ? 'ml-2 scale-90' : isWalking ? 'animate-[lookAround_1s_ease-in-out_infinite]' : 'ml-1.5'}
+                      ${isHovered ? 'ml-2 scale-90' : isWalking ? 'animate-[lookAround_1s_ease-in-out_infinite]' : isThinking ? 'mt-0.5' : 'ml-1.5'}
+                      ${isWorried ? 'scale-75' : ''}
                     `}
                   >
                     <div className="w-1 h-1 rounded-full bg-white ml-0.5 mt-0.5" />
@@ -276,20 +347,20 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
                 </div>
               </div>
 
-              {/* Blush */}
+              {/* Blush - show more when excited */}
               <div className="flex justify-between w-14 absolute -left-1 top-5">
                 <div 
                   className={`
-                    w-3 h-2 rounded-full bg-pink-400/50
-                    transition-opacity duration-300
-                    ${isHovered || isDancing ? 'opacity-100' : 'opacity-0'}
+                    w-3 h-2 rounded-full transition-opacity duration-300
+                    ${isWorried ? 'bg-orange-300/40' : 'bg-pink-400/50'}
+                    ${isHovered || isDancing || isExcited ? 'opacity-100' : isWorried ? 'opacity-60' : 'opacity-0'}
                   `}
                 />
                 <div 
                   className={`
-                    w-3 h-2 rounded-full bg-pink-400/50
-                    transition-opacity duration-300
-                    ${isHovered || isDancing ? 'opacity-100' : 'opacity-0'}
+                    w-3 h-2 rounded-full transition-opacity duration-300
+                    ${isWorried ? 'bg-orange-300/40' : 'bg-pink-400/50'}
+                    ${isHovered || isDancing || isExcited ? 'opacity-100' : isWorried ? 'opacity-60' : 'opacity-0'}
                   `}
                 />
               </div>
@@ -299,21 +370,34 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
                 <div className="w-2 h-1.5 rounded-full bg-slate-700/30" />
               </div>
 
-              {/* Mouth */}
+              {/* Mouth - dynamic based on mood */}
               <div 
                 className={`
-                  mx-auto mt-1 bg-white/90 overflow-hidden
+                  mx-auto mt-1 overflow-hidden
                   transition-all duration-300
-                  ${isHovered || isDancing
-                    ? 'w-5 h-3 rounded-b-full rounded-t-sm' 
-                    : isWalking ? 'w-2 h-2 rounded-full' : 'w-3 h-1.5 rounded-full'
+                  ${isWorried 
+                    ? 'w-4 h-2 rounded-t-full bg-slate-700/40 border-t-2 border-slate-600/60' 
+                    : isExcited 
+                      ? 'w-6 h-4 rounded-b-full rounded-t-sm bg-white/90' 
+                      : isThinking
+                        ? 'w-3 h-2 rounded-full bg-white/70 translate-x-1'
+                        : isHovered || isDancing
+                          ? 'w-5 h-3 rounded-b-full rounded-t-sm bg-white/90' 
+                          : isWalking 
+                            ? 'w-2 h-2 rounded-full bg-white/90' 
+                            : 'w-3 h-1.5 rounded-full bg-white/90'
                   }
                 `}
               >
-                {(isHovered || isDancing) && (
+                {(isHovered || isDancing || isExcited) && !isWorried && (
                   <div className="w-full h-1 bg-pink-300 mt-1.5 rounded-full" />
                 )}
               </div>
+
+              {/* Sweat drop when worried */}
+              {isWorried && (
+                <div className="absolute -right-2 top-3 w-2 h-3 bg-sky-300/70 rounded-full animate-[sweatDrop_1s_ease-in-out_infinite]" />
+              )}
             </div>
 
             {/* Stethoscope/Shield Badge */}
@@ -335,8 +419,31 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
               )}
             </div>
 
-            {/* Heart Badge (Staff Only) */}
-            {!isAdminVariant && (
+            {/* Status Badge based on system status */}
+            {systemStatus && (
+              <div 
+                className={`
+                  absolute -top-1 -left-1 p-1 rounded-full shadow-lg
+                  transition-all duration-300
+                  ${systemStatus === 'ok' 
+                    ? 'bg-green-400' 
+                    : systemStatus === 'warning' 
+                      ? 'bg-amber-400 animate-pulse' 
+                      : 'bg-red-400 animate-pulse'
+                  }
+                  ${isHovered ? 'scale-110' : 'scale-100'}
+                `}
+              >
+                {systemStatus === 'ok' ? (
+                  <CheckCircle className="w-3 h-3 text-white" />
+                ) : (
+                  <AlertTriangle className="w-3 h-3 text-white" />
+                )}
+              </div>
+            )}
+
+            {/* Heart Badge (Staff Only - when no system status) */}
+            {!isAdminVariant && !systemStatus && (
               <div 
                 className={`
                   absolute -top-1 -left-1 p-1 rounded-full bg-red-400 shadow-lg
@@ -623,6 +730,18 @@ const AnimatedMascot = ({ variant = "staff" }: AnimatedMascotProps) => {
         @keyframes blink {
           0%, 90%, 100% { transform: scaleY(1); }
           95% { transform: scaleY(0.1); }
+        }
+        @keyframes sweatDrop {
+          0%, 100% { opacity: 0.7; transform: translateY(0); }
+          50% { opacity: 1; transform: translateY(3px); }
+        }
+        @keyframes lookUp {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-2px); }
+        }
+        @keyframes worry {
+          0%, 100% { transform: rotate(-2deg); }
+          50% { transform: rotate(2deg); }
         }
       `}</style>
     </div>
