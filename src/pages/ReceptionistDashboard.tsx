@@ -1,11 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Calendar, 
   Users, 
@@ -16,33 +18,73 @@ import {
   CheckCircle, 
   Clock,
   Printer,
-  AlertCircle
+  AlertCircle,
+  UserPlus,
+  ArrowRight,
+  Timer,
+  Search,
+  Activity,
+  Stethoscope,
+  CreditCard,
+  CheckCircle2,
+  XCircle,
+  MessageSquare
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, isToday, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 
 const ReceptionistDashboard = () => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [noteContent, setNoteContent] = useState("");
   const [selectedDoctor, setSelectedDoctor] = useState("");
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [patientSearch, setPatientSearch] = useState("");
 
-  // Get today's appointments count
-  const { data: todayAppointments } = useQuery({
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Active shift check
+  const { data: activeShift } = useQuery({
+    queryKey: ["receptionistActiveShift"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+      const { data } = await supabase
+        .from("receptionist_shifts")
+        .select("*")
+        .eq("receptionist_id", user.id)
+        .is("end_time", null)
+        .maybeSingle();
+      return data;
+    },
+  });
+
+  // Get today's appointments
+  const { data: todayAppointments, isLoading: appointmentsLoading } = useQuery({
     queryKey: ["receptionistTodayAppointments"],
     queryFn: async () => {
       const today = format(new Date(), "yyyy-MM-dd");
       const { data, error } = await supabase
         .from("appointments")
-        .select("*")
-        .eq("appointment_date", today);
+        .select(`
+          *,
+          patients (full_name, contact, gender),
+          doctors (full_name, specialty)
+        `)
+        .eq("appointment_date", today)
+        .order("appointment_time", { ascending: true });
       if (error) throw error;
       return data || [];
     },
   });
 
   // Get patients with pending payments
-  const { data: pendingPayments } = useQuery({
+  const { data: pendingPayments, isLoading: paymentsLoading } = useQuery({
     queryKey: ["pendingPayments"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -55,8 +97,22 @@ const ReceptionistDashboard = () => {
     },
   });
 
-  // Get all prescriptions
-  const { data: prescriptions } = useQuery({
+  // Get recent patients
+  const { data: recentPatients } = useQuery({
+    queryKey: ["recentPatients"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("patients")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  // Get prescriptions
+  const { data: prescriptions, isLoading: prescriptionsLoading } = useQuery({
     queryKey: ["receptionistPrescriptions"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -72,21 +128,21 @@ const ReceptionistDashboard = () => {
     },
   });
 
-  // Get doctors for sending notes
+  // Get doctors
   const { data: doctors } = useQuery({
     queryKey: ["doctorsForNotes"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("doctors")
-        .select("id, full_name, user_id")
+        .select("id, full_name, user_id, specialty")
         .order("full_name");
       if (error) throw error;
       return data || [];
     },
   });
 
-  // Get requests from doctors to receptionist
-  const { data: doctorRequests } = useQuery({
+  // Get requests from doctors
+  const { data: doctorRequests, isLoading: requestsLoading } = useQuery({
     queryKey: ["doctorRequestsToReceptionist"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -125,12 +181,12 @@ const ReceptionistDashboard = () => {
     },
   });
 
-  // Send note to doctor mutation
+  // Send note mutation
   const sendNoteMutation = useMutation({
     mutationFn: async ({ doctorUserId, message }: { doctorUserId: string; message: string }) => {
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
-      if (!data.user?.id) throw new Error("You must be logged in to send a note");
+      if (!data.user?.id) throw new Error("You must be logged in");
 
       const { error } = await supabase.from("staff_requests").insert({
         from_user_id: data.user.id,
@@ -145,19 +201,14 @@ const ReceptionistDashboard = () => {
     onSuccess: () => {
       setNoteContent("");
       setSelectedDoctor("");
-      toast.success("Note sent to doctor successfully");
+      toast.success("Note sent to doctor");
     },
-    onError: (error: any) => {
-      console.error("Failed to send note", error);
-      const msg = typeof error?.message === "string" ? error.message : "Failed to send note";
-      const code = typeof error?.code === "string" ? ` (${error.code})` : "";
-      const details = typeof error?.details === "string" ? error.details : "";
-      const hint = typeof error?.hint === "string" ? error.hint : "";
-      toast.error([`${msg}${code}`, details, hint].filter(Boolean).join(" — "));
+    onError: () => {
+      toast.error("Failed to send note");
     },
   });
 
-  // Update request status mutation
+  // Update request status
   const updateRequestMutation = useMutation({
     mutationFn: async ({ requestId, status }: { requestId: string; status: string }) => {
       const { error } = await supabase
@@ -172,20 +223,22 @@ const ReceptionistDashboard = () => {
     },
   });
 
-  // Group prescriptions by patient and date
-  const groupedPrescriptions = prescriptions?.reduce((acc: any, presc: any) => {
-    const key = `${presc.patient_id}-${format(new Date(presc.created_at), "yyyy-MM-dd")}`;
-    if (!acc[key]) {
-      acc[key] = {
-        patient: presc.patients,
-        doctor: presc.doctors,
-        date: presc.created_at,
-        medications: [],
-      };
-    }
-    acc[key].medications.push(presc);
-    return acc;
-  }, {});
+  // Group prescriptions
+  const groupedPrescriptions = useMemo(() => {
+    return prescriptions?.reduce((acc: any, presc: any) => {
+      const key = `${presc.patient_id}-${format(new Date(presc.created_at), "yyyy-MM-dd")}`;
+      if (!acc[key]) {
+        acc[key] = {
+          patient: presc.patients,
+          doctor: presc.doctors,
+          date: presc.created_at,
+          medications: [],
+        };
+      }
+      acc[key].medications.push(presc);
+      return acc;
+    }, {}) || {};
+  }, [prescriptions]);
 
   const generatePrescriptionPDF = (prescription: any) => {
     const printWindow = window.open("", "_blank");
@@ -197,61 +250,46 @@ const ReceptionistDashboard = () => {
       <head>
         <title>Prescription - ${prescription.patient.full_name}</title>
         <style>
-          body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
-          .header { text-align: center; border-bottom: 2px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
-          .clinic-name { font-size: 24px; font-weight: bold; color: #2563eb; }
-          .prescription-info { margin-bottom: 20px; }
-          .patient-info { background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-          .medications { margin-top: 30px; }
-          .medication { border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-radius: 8px; }
-          .medication-name { font-weight: bold; font-size: 16px; }
-          .dosage { color: #666; margin-top: 5px; }
-          .footer { margin-top: 50px; border-top: 1px solid #ddd; padding-top: 20px; }
-          .signature { text-align: right; margin-top: 50px; }
+          body { font-family: system-ui, -apple-system, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+          .header { text-align: center; border-bottom: 2px solid #0d9488; padding-bottom: 20px; margin-bottom: 30px; }
+          .clinic-name { font-size: 28px; font-weight: bold; color: #0d9488; }
+          .patient-info { background: #f0fdfa; padding: 20px; border-radius: 12px; margin-bottom: 24px; }
+          .medication { border: 1px solid #e5e7eb; padding: 16px; margin-bottom: 12px; border-radius: 12px; }
+          .medication-name { font-weight: 600; font-size: 16px; color: #0f766e; }
+          .dosage { color: #6b7280; margin-top: 8px; font-size: 14px; }
+          .signature { text-align: right; margin-top: 60px; }
           @media print { body { padding: 20px; } }
         </style>
       </head>
       <body>
         <div class="header">
           <div class="clinic-name">MediFlow Clinic</div>
-          <p>Healthcare Management System</p>
+          <p style="color: #6b7280;">Healthcare Management System</p>
         </div>
         
-        <div class="prescription-info">
-          <h2>Prescription</h2>
-          <p><strong>Date:</strong> ${format(new Date(prescription.date), "MMMM d, yyyy")}</p>
-        </div>
+        <h2 style="margin-bottom: 8px;">Prescription</h2>
+        <p style="color: #6b7280; margin-bottom: 20px;">${format(new Date(prescription.date), "MMMM d, yyyy")}</p>
         
         <div class="patient-info">
           <p><strong>Patient:</strong> ${prescription.patient.full_name}</p>
           <p><strong>Age:</strong> ${prescription.patient.age} years | <strong>Gender:</strong> ${prescription.patient.gender}</p>
         </div>
         
-        <div class="medications">
-          <h3>Medications:</h3>
-          ${prescription.medications.map((med: any, i: number) => `
-            <div class="medication">
-              <div class="medication-name">${i + 1}. ${med.medication_name}</div>
-              <div class="dosage">
-                <strong>Dosage:</strong> ${med.dosage}<br>
-                <strong>Frequency:</strong> ${med.frequency}<br>
-                <strong>Duration:</strong> ${med.duration}
-                ${med.notes ? `<br><strong>Notes:</strong> ${med.notes}` : ""}
-              </div>
+        <h3>Medications</h3>
+        ${prescription.medications.map((med: any, i: number) => `
+          <div class="medication">
+            <div class="medication-name">${i + 1}. ${med.medication_name}</div>
+            <div class="dosage">
+              Dosage: ${med.dosage} • Frequency: ${med.frequency} • Duration: ${med.duration}
+              ${med.notes ? `<br>Notes: ${med.notes}` : ""}
             </div>
-          `).join("")}
-        </div>
+          </div>
+        `).join("")}
         
         <div class="signature">
           <p>____________________________</p>
           <p><strong>Dr. ${prescription.doctor.full_name}</strong></p>
-          <p>${prescription.doctor.specialty}</p>
-        </div>
-        
-        <div class="footer">
-          <p style="font-size: 12px; color: #666;">
-            This is a computer-generated prescription from MediFlow Clinic.
-          </p>
+          <p style="color: #6b7280;">${prescription.doctor.specialty}</p>
         </div>
         
         <script>window.print();</script>
@@ -276,272 +314,501 @@ const ReceptionistDashboard = () => {
     }
   };
 
+  const isShiftActive = !!activeShift;
+  const pendingRequestsCount = doctorRequests?.filter(r => r.status === "pending").length || 0;
+
+  const calculateDuration = (start: string) => {
+    const startTime = new Date(start);
+    const diff = currentTime.getTime() - startTime.getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  };
+
+  const getStatusConfig = (status: string) => {
+    const configs: Record<string, { color: string; icon: any }> = {
+      pending: { color: "bg-amber-500/10 text-amber-600 border-amber-500/30", icon: Clock },
+      confirmed: { color: "bg-blue-500/10 text-blue-600 border-blue-500/30", icon: CheckCircle2 },
+      cancelled: { color: "bg-red-500/10 text-red-600 border-red-500/30", icon: XCircle },
+      completed: { color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30", icon: CheckCircle2 },
+    };
+    return configs[status] || configs.pending;
+  };
+
+  const isLoading = appointmentsLoading || paymentsLoading;
+
   return (
     <DashboardLayout>
       <div className="p-8 space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Receptionist Dashboard</h1>
-          <p className="text-muted-foreground">Manage appointments, payments, and communications</p>
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+              <Users className="h-7 w-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">Receptionist Dashboard</h1>
+              <p className="text-muted-foreground">Manage appointments, payments, and communications</p>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-3 px-4 py-2 bg-muted/50 rounded-xl border border-border/50">
+            <Clock className="h-5 w-5 text-muted-foreground" />
+            <div className="text-sm">
+              <p className="font-medium text-foreground">{format(currentTime, "EEEE, MMMM d")}</p>
+              <p className="text-muted-foreground tabular-nums">{format(currentTime, "h:mm:ss a")}</p>
+            </div>
+          </div>
         </div>
+
+        {/* Shift Status Banner */}
+        <Card className={`border-2 transition-all ${isShiftActive ? 'border-indigo-500/50 bg-gradient-to-r from-indigo-500/5 to-purple-500/5' : 'border-orange-500/50 bg-gradient-to-r from-orange-500/5 to-amber-500/5'}`}>
+          <CardContent className="p-6">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className={`h-12 w-12 rounded-xl flex items-center justify-center ${isShiftActive ? 'bg-indigo-500/20' : 'bg-orange-500/20'}`}>
+                  {isShiftActive ? (
+                    <Timer className="h-6 w-6 text-indigo-600 animate-pulse" />
+                  ) : (
+                    <Activity className="h-6 w-6 text-orange-600" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-semibold">
+                      {isShiftActive ? "Shift Active" : "No Active Shift"}
+                    </h3>
+                    <Badge variant={isShiftActive ? "default" : "secondary"} className={isShiftActive ? "bg-indigo-500" : ""}>
+                      {isShiftActive ? "Clocked In" : "Clocked Out"}
+                    </Badge>
+                  </div>
+                  {isShiftActive && activeShift ? (
+                    <div className="flex items-center gap-3 mt-1">
+                      <p className="text-sm text-muted-foreground">
+                        Started at {format(new Date(activeShift.start_time), "h:mm a")}
+                      </p>
+                      <span className="text-2xl font-bold text-indigo-600 tabular-nums">
+                        {calculateDuration(activeShift.start_time)}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Start your shift to begin tracking</p>
+                  )}
+                </div>
+              </div>
+              <Button 
+                onClick={() => navigate("/receptionist-shift-tracker")} 
+                className={`gap-2 ${isShiftActive ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-orange-600 hover:bg-orange-700'}`}
+              >
+                <Clock className="h-4 w-4" />
+                {isShiftActive ? "View Shift" : "Start Shift"}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="shadow-card">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-full bg-primary/10">
-                  <Calendar className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Today's Appointments</p>
-                  <p className="text-2xl font-bold">{todayAppointments?.length || 0}</p>
-                </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {isLoading ? (
+            Array(4).fill(0).map((_, i) => (
+              <Card key={i} className="border-border/50">
+                <CardContent className="p-4">
+                  <Skeleton className="h-16 w-full" />
+                </CardContent>
+              </Card>
+            ))
+          ) : (
+            <>
+              <Card className="border-border/50 bg-gradient-to-br from-blue-500/5 to-cyan-500/5 hover:shadow-md transition-all cursor-pointer" onClick={() => navigate("/appointments")}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                      <Calendar className="h-6 w-6 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Today's Appointments</p>
+                      <p className="text-2xl font-bold">{todayAppointments?.length || 0}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/50 bg-gradient-to-br from-amber-500/5 to-orange-500/5 hover:shadow-md transition-all">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-xl bg-amber-500/10 flex items-center justify-center">
+                      <CreditCard className="h-6 w-6 text-amber-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Pending Payments</p>
+                      <p className="text-2xl font-bold">{pendingPayments?.length || 0}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/50 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 hover:shadow-md transition-all">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                      <FileText className="h-6 w-6 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Prescriptions</p>
+                      <p className="text-2xl font-bold">{Object.keys(groupedPrescriptions).length}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/50 bg-gradient-to-br from-rose-500/5 to-pink-500/5 hover:shadow-md transition-all">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-xl bg-rose-500/10 flex items-center justify-center">
+                      <Bell className="h-6 w-6 text-rose-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Doctor Requests</p>
+                      <p className="text-2xl font-bold">{pendingRequestsCount}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </div>
+
+        {/* Quick Actions */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Button variant="outline" className="h-auto py-4 flex-col gap-2 rounded-xl hover:bg-primary/5 hover:border-primary/50" onClick={() => navigate("/patients/new")}>
+            <UserPlus className="h-5 w-5" />
+            <span>Add Patient</span>
+          </Button>
+          <Button variant="outline" className="h-auto py-4 flex-col gap-2 rounded-xl hover:bg-primary/5 hover:border-primary/50" onClick={() => navigate("/appointments/book")}>
+            <Calendar className="h-5 w-5" />
+            <span>Book Appointment</span>
+          </Button>
+          <Button variant="outline" className="h-auto py-4 flex-col gap-2 rounded-xl hover:bg-primary/5 hover:border-primary/50" onClick={() => navigate("/patients")}>
+            <Users className="h-5 w-5" />
+            <span>View Patients</span>
+          </Button>
+          <Button variant="outline" className="h-auto py-4 flex-col gap-2 rounded-xl hover:bg-primary/5 hover:border-primary/50" onClick={() => navigate("/receptionist-shift-tracker")}>
+            <Timer className="h-5 w-5" />
+            <span>Shift Tracker</span>
+          </Button>
+        </div>
+
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Today's Appointments */}
+          <Card className="border-border/50 shadow-sm lg:col-span-2">
+            <CardHeader className="pb-4">
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                    <Calendar className="h-4 w-4 text-blue-600" />
+                  </div>
+                  Today's Appointments
+                  <Badge variant="secondary">{todayAppointments?.length || 0}</Badge>
+                </CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => navigate("/appointments")}>
+                  View All <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
               </div>
+            </CardHeader>
+            <CardContent>
+              {appointmentsLoading ? (
+                <div className="space-y-3">
+                  {Array(3).fill(0).map((_, i) => (
+                    <Skeleton key={i} className="h-20 w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : todayAppointments && todayAppointments.length > 0 ? (
+                <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                  {todayAppointments.map((apt: any, index: number) => {
+                    const statusConfig = getStatusConfig(apt.status);
+                    const StatusIcon = statusConfig.icon;
+                    return (
+                      <div
+                        key={apt.id}
+                        className="flex items-center gap-4 p-4 border border-border/50 rounded-xl hover:bg-muted/30 transition-all animate-fade-in cursor-pointer"
+                        style={{ animationDelay: `${index * 50}ms` }}
+                        onClick={() => navigate(`/appointments/${apt.id}`)}
+                      >
+                        <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-semibold ${
+                          apt.patients?.gender === 'male' 
+                            ? 'bg-gradient-to-br from-blue-500 to-indigo-600'
+                            : 'bg-gradient-to-br from-pink-500 to-rose-600'
+                        }`}>
+                          {apt.patients?.full_name?.charAt(0) || "P"}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{apt.patients?.full_name}</p>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            <span>{apt.appointment_time?.slice(0, 5)}</span>
+                            <span>•</span>
+                            <Stethoscope className="h-3 w-3" />
+                            <span>Dr. {apt.doctors?.full_name}</span>
+                          </div>
+                        </div>
+                        <Badge className={`${statusConfig.color} gap-1`}>
+                          <StatusIcon className="h-3 w-3" />
+                          {apt.status}
+                        </Badge>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Calendar className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                  <p>No appointments scheduled for today</p>
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          <Card className="shadow-card">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-full bg-amber-500/10">
-                  <DollarSign className="h-6 w-6 text-amber-500" />
+          {/* Doctor Requests */}
+          <Card className="border-border/50 shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <div className="h-8 w-8 rounded-lg bg-rose-500/10 flex items-center justify-center">
+                  <Bell className="h-4 w-4 text-rose-600" />
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Pending Payments</p>
-                  <p className="text-2xl font-bold">{pendingPayments?.length || 0}</p>
+                Doctor Requests
+                {pendingRequestsCount > 0 && (
+                  <Badge className="bg-rose-500">{pendingRequestsCount}</Badge>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="max-h-[400px] overflow-y-auto">
+              {requestsLoading ? (
+                <div className="space-y-3">
+                  {Array(3).fill(0).map((_, i) => (
+                    <Skeleton key={i} className="h-24 w-full rounded-xl" />
+                  ))}
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-card">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-full bg-green-500/10">
-                  <FileText className="h-6 w-6 text-green-500" />
+              ) : doctorRequests && doctorRequests.length > 0 ? (
+                <div className="space-y-3">
+                  {doctorRequests.slice(0, 5).map((request: any, index: number) => (
+                    <div 
+                      key={request.id} 
+                      className={`p-4 rounded-xl border animate-fade-in ${
+                        request.priority === "urgent" 
+                          ? "border-red-500/50 bg-red-500/5" 
+                          : "border-border/50 hover:bg-muted/30"
+                      }`}
+                      style={{ animationDelay: `${index * 50}ms` }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 space-y-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={request.priority === "urgent" ? "destructive" : "secondary"} className="text-xs">
+                              {request.priority}
+                            </Badge>
+                            <Badge variant="outline" className="text-xs">{request.request_type}</Badge>
+                          </div>
+                          <p className="text-sm">{request.message}</p>
+                          {request.patients && (
+                            <p className="text-xs text-muted-foreground">
+                              Patient: {request.patients.full_name}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {format(new Date(request.created_at), "MMM d, h:mm a")}
+                          </p>
+                        </div>
+                        {request.status === "pending" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            onClick={() => updateRequestMutation.mutate({ requestId: request.id, status: "completed" })}
+                          >
+                            <CheckCircle className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Prescriptions</p>
-                  <p className="text-2xl font-bold">{Object.keys(groupedPrescriptions || {}).length}</p>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Bell className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                  <p>No pending requests</p>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-card">
-            <CardContent className="pt-6">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-full bg-blue-500/10">
-                  <Bell className="h-6 w-6 text-blue-500" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Doctor Requests</p>
-                  <p className="text-2xl font-bold">
-                    {doctorRequests?.filter(r => r.status === "pending").length || 0}
-                  </p>
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Doctor Requests */}
-          <Card className="shadow-card">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Bell className="h-5 w-5" />
-                Requests from Doctors
+        {/* Bottom Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Pending Payments */}
+          <Card className="border-border/50 shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <div className="h-8 w-8 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                  <CreditCard className="h-4 w-4 text-amber-600" />
+                </div>
+                Pending Payments
+                {(pendingPayments?.length || 0) > 0 && (
+                  <Badge className="bg-amber-500">{pendingPayments?.length}</Badge>
+                )}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 max-h-[400px] overflow-y-auto">
-              {doctorRequests?.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No requests</p>
-              ) : (
-                doctorRequests?.map((request: any) => (
-                  <div 
-                    key={request.id} 
-                    className={`p-4 border rounded-lg ${
-                      request.priority === "urgent" ? "border-red-500 bg-red-50 dark:bg-red-950/20" : "border-border"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant={request.priority === "urgent" ? "destructive" : "secondary"}>
-                            {request.priority}
-                          </Badge>
-                          <Badge variant="outline">{request.request_type}</Badge>
-                          <Badge variant={request.status === "pending" ? "default" : "secondary"}>
-                            {request.status}
-                          </Badge>
+            <CardContent className="max-h-[300px] overflow-y-auto">
+              {paymentsLoading ? (
+                <div className="space-y-3">
+                  {Array(3).fill(0).map((_, i) => (
+                    <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : pendingPayments && pendingPayments.length > 0 ? (
+                <div className="space-y-3">
+                  {pendingPayments.slice(0, 5).map((patient: any, index: number) => (
+                    <div 
+                      key={patient.id} 
+                      className="flex items-center justify-between p-3 border border-border/50 rounded-xl animate-fade-in"
+                      style={{ animationDelay: `${index * 50}ms` }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-600 font-semibold text-sm">
+                          {patient.full_name?.charAt(0)}
                         </div>
-                        <p className="text-sm">{request.message}</p>
-                        {request.patients && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Patient: {request.patients.full_name}
+                        <div>
+                          <p className="font-medium text-sm">{patient.full_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {format(new Date(patient.created_at), "MMM d")}
                           </p>
-                        )}
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {format(new Date(request.created_at), "MMM d, h:mm a")}
-                        </p>
+                        </div>
                       </div>
-                      {request.status === "pending" && (
-                        <Button
-                          size="sm"
-                          onClick={() => updateRequestMutation.mutate({ requestId: request.id, status: "completed" })}
-                        >
-                          <CheckCircle className="h-4 w-4" />
-                        </Button>
-                      )}
+                      <Button 
+                        size="sm"
+                        className="gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700"
+                        onClick={() => confirmPaymentMutation.mutate(patient.id)}
+                        disabled={confirmPaymentMutation.isPending}
+                      >
+                        <CheckCircle className="h-3 w-3" />
+                        Confirm
+                      </Button>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <CheckCircle2 className="h-12 w-12 mx-auto mb-3 opacity-30 text-emerald-500" />
+                  <p>All payments confirmed!</p>
+                </div>
               )}
             </CardContent>
           </Card>
 
           {/* Send Note to Doctor */}
-          <Card className="shadow-card">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Send className="h-5 w-5" />
+          <Card className="border-border/50 shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <div className="h-8 w-8 rounded-lg bg-indigo-500/10 flex items-center justify-center">
+                  <MessageSquare className="h-4 w-4 text-indigo-600" />
+                </div>
                 Send Note to Doctor
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <Select value={selectedDoctor} onValueChange={setSelectedDoctor}>
-                <SelectTrigger>
+                <SelectTrigger className="rounded-xl h-11">
                   <SelectValue placeholder="Select a doctor" />
                 </SelectTrigger>
                 <SelectContent>
                   {doctors?.map((doctor) => (
                     <SelectItem key={doctor.id} value={doctor.id}>
-                      Dr. {doctor.full_name}
+                      Dr. {doctor.full_name} - {doctor.specialty}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Textarea
-                placeholder="Enter your message..."
+                placeholder="Type your message here..."
                 value={noteContent}
                 onChange={(e) => setNoteContent(e.target.value)}
                 rows={4}
+                className="rounded-xl resize-none"
               />
               <Button 
                 onClick={handleSendNote} 
-                disabled={sendNoteMutation.isPending}
-                className="w-full"
+                disabled={sendNoteMutation.isPending || !selectedDoctor || !noteContent.trim()}
+                className="w-full gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700"
               >
-                <Send className="h-4 w-4 mr-2" />
+                <Send className="h-4 w-4" />
                 Send Note
               </Button>
             </CardContent>
           </Card>
-        </div>
 
-        {/* Pending Payments */}
-        <Card className="shadow-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5" />
-              Pending Payments
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {pendingPayments?.length === 0 ? (
-              <p className="text-muted-foreground text-center py-4">No pending payments</p>
-            ) : (
-              <div className="space-y-3">
-                {pendingPayments?.map((patient: any) => (
-                  <div key={patient.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div>
-                      <p className="font-medium">{patient.full_name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {patient.age} years, {patient.gender} • Added {format(new Date(patient.created_at), "MMM d, yyyy")}
-                      </p>
-                    </div>
-                    <Button 
-                      onClick={() => confirmPaymentMutation.mutate(patient.id)}
-                      disabled={confirmPaymentMutation.isPending}
-                      className="gap-2"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      Confirm Payment
-                    </Button>
+          {/* Recent Prescriptions */}
+          <Card className="border-border/50 shadow-sm">
+            <CardHeader className="pb-4">
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <div className="h-8 w-8 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                    <FileText className="h-4 w-4 text-emerald-600" />
                   </div>
-                ))}
+                  Recent Prescriptions
+                </CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => navigate("/prescriptions")}>
+                  View All
+                </Button>
               </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Prescriptions */}
-        <Card className="shadow-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Patient Prescriptions
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {Object.keys(groupedPrescriptions || {}).length === 0 ? (
-              <p className="text-muted-foreground text-center py-4">No prescriptions found</p>
-            ) : (
-              <div className="space-y-4 max-h-[500px] overflow-y-auto">
-                {Object.values(groupedPrescriptions || {}).map((prescription: any, index: number) => (
-                  <div key={index} className="p-4 border rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
-                      <div>
-                        <p className="font-medium">{prescription.patient.full_name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          By Dr. {prescription.doctor.full_name} • {format(new Date(prescription.date), "MMM d, yyyy")}
-                        </p>
+            </CardHeader>
+            <CardContent className="max-h-[300px] overflow-y-auto">
+              {prescriptionsLoading ? (
+                <div className="space-y-3">
+                  {Array(3).fill(0).map((_, i) => (
+                    <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : Object.keys(groupedPrescriptions).length > 0 ? (
+                <div className="space-y-3">
+                  {Object.entries(groupedPrescriptions).slice(0, 5).map(([key, presc]: [string, any], index: number) => (
+                    <div 
+                      key={key} 
+                      className="flex items-center justify-between p-3 border border-border/50 rounded-xl hover:bg-muted/30 animate-fade-in"
+                      style={{ animationDelay: `${index * 50}ms` }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 font-semibold text-sm">
+                          {presc.patient?.full_name?.charAt(0)}
+                        </div>
+                        <div>
+                          <p className="font-medium text-sm">{presc.patient?.full_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {presc.medications?.length} medication(s)
+                          </p>
+                        </div>
                       </div>
                       <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => generatePrescriptionPDF(prescription)}
-                        className="gap-2"
+                        size="sm" 
+                        variant="outline"
+                        className="gap-1 rounded-lg"
+                        onClick={() => generatePrescriptionPDF(presc)}
                       >
-                        <Printer className="h-4 w-4" />
-                        Print
+                        <Printer className="h-3 w-3" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {prescription.medications.map((med: any, i: number) => (
-                        <Badge key={i} variant="secondary">
-                          {med.medication_name}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Quick Actions */}
-        <Card className="shadow-card">
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-4">
-            <Button onClick={() => window.location.href = "/appointments/new"} className="gap-2">
-              <Calendar className="h-4 w-4" />
-              Book Appointment
-            </Button>
-            <Button variant="outline" onClick={() => window.location.href = "/patients/new"} className="gap-2">
-              <Users className="h-4 w-4" />
-              Add New Patient
-            </Button>
-            <Button variant="outline" onClick={() => window.location.href = "/appointments"} className="gap-2">
-              <Clock className="h-4 w-4" />
-              View All Appointments
-            </Button>
-          </CardContent>
-        </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <FileText className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                  <p>No prescriptions yet</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </DashboardLayout>
   );
