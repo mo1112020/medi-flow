@@ -710,7 +710,7 @@ const DoctorDashboard = () => {
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(`/prescriptions/create?patientId=${apt.patient_id}`);
+                              navigate(`/prescriptions/new?patientId=${apt.patient_id}`);
                             }}
                             className="gap-2 rounded-lg"
                           >
@@ -829,7 +829,7 @@ const DoctorDashboard = () => {
                     </CardTitle>
                     <CardDescription className="mt-1">Recent prescriptions you've written</CardDescription>
                   </div>
-                  <Button onClick={() => navigate("/prescriptions/create")} className="gap-2 bg-gradient-to-r from-purple-600 to-purple-500 hover:opacity-90">
+                  <Button onClick={() => navigate("/prescriptions/new")} className="gap-2 bg-gradient-to-r from-purple-600 to-purple-500 hover:opacity-90">
                     <Pill className="h-4 w-4" />
                     New Prescription
                   </Button>
