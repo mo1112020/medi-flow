@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Activity, Mail, Lock, User, Stethoscope, UserCog, Heart, ArrowRight, Clock, Shield, XCircle, CheckCircle, UserPlus, Eye, EyeOff } from "lucide-react";
 import AnimatedMascot, { MascotMood } from "@/components/AnimatedMascot";
 import { toast } from "sonner";
@@ -19,12 +20,25 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"doctor" | "receptionist" | "nurse">("doctor");
   const [mascotMood, setMascotMood] = useState<MascotMood>("happy");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<{ type: "login" | "signup"; message: string } | null>(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  
+  // Check if user just logged out
+  useEffect(() => {
+    const loggedOut = searchParams.get("loggedOut");
+    if (loggedOut === "true") {
+      setMascotMood("goodbye");
+      toast.success("Goodbye! See you soon! 👋");
+      // Reset mood after a few seconds
+      setTimeout(() => setMascotMood("happy"), 5000);
+    }
+  }, [searchParams]);
 
   const redirectToDashboard = async (userId: string) => {
     const { data: roleData } = await supabase
@@ -337,6 +351,22 @@ const Auth = () => {
                           {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
                       </div>
+                    </div>
+
+                    {/* Remember Me Checkbox */}
+                    <div className="flex items-center space-x-2">
+                      <Checkbox 
+                        id="remember-me" 
+                        checked={rememberMe}
+                        onCheckedChange={(checked) => setRememberMe(checked === true)}
+                        disabled={!!authSuccess}
+                      />
+                      <Label 
+                        htmlFor="remember-me" 
+                        className="text-sm font-medium cursor-pointer text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        Remember me
+                      </Label>
                     </div>
 
                     {/* Error Message */}

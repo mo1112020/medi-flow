@@ -17,8 +17,7 @@ const Sidebar = () => {
     if (error) {
       toast.error("Error logging out");
     } else {
-      toast.success("Logged out successfully");
-      navigate("/auth");
+      navigate("/auth?loggedOut=true");
     }
   };
 

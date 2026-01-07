@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Shield, Lock, User, ArrowRight, Activity, KeyRound, AlertTriangle, XCircle, CheckCircle, Eye, EyeOff } from "lucide-react";
@@ -13,12 +14,28 @@ const AdminLogin = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [mascotMood, setMascotMood] = useState<MascotMood>("happy");
   const [loginSuccess, setLoginSuccess] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
+
+  // Check if user just logged out
+  useEffect(() => {
+    const loggedOut = searchParams.get("loggedOut");
+    if (loggedOut === "true") {
+      setMascotMood("goodbye");
+      toast({
+        title: "Goodbye, Commander! 👋",
+        description: "See you soon!",
+      });
+      // Reset mood after a few seconds
+      setTimeout(() => setMascotMood("happy"), 5000);
+    }
+  }, [searchParams, toast]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,6 +232,22 @@ const AdminLogin = () => {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                </div>
+
+                {/* Remember Me Checkbox */}
+                <div className="flex items-center space-x-2">
+                  <Checkbox 
+                    id="admin-remember-me" 
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(checked === true)}
+                    disabled={loginSuccess}
+                  />
+                  <Label 
+                    htmlFor="admin-remember-me" 
+                    className="text-sm font-medium cursor-pointer text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Remember me
+                  </Label>
                 </div>
 
                 {/* Error Message */}
