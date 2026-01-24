@@ -19,6 +19,8 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    console.log("Login attempt for username:", username);
+
     // Check admin credentials
     const { data: admin, error } = await supabase
       .from("admin_credentials")
@@ -26,7 +28,10 @@ serve(async (req) => {
       .eq("username", username)
       .single();
 
+    console.log("Query result - admin:", admin, "error:", error);
+
     if (error || !admin) {
+      console.log("Admin not found or error:", error?.message);
       return new Response(
         JSON.stringify({ error: "Invalid credentials" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -34,7 +39,9 @@ serve(async (req) => {
     }
 
     // Simple password check (in production, use proper hashing)
+    console.log("Comparing passwords - stored:", admin.password_hash, "provided:", password);
     if (admin.password_hash !== password) {
+      console.log("Password mismatch");
       return new Response(
         JSON.stringify({ error: "Invalid credentials" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
