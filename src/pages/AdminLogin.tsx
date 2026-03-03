@@ -51,8 +51,8 @@ const AdminLogin = () => {
       if (error) throw error;
 
       if (data.success) {
-        localStorage.setItem("adminToken", data.token);
-        localStorage.setItem("isAdmin", "true");
+        sessionStorage.setItem("adminToken", data.token);
+        sessionStorage.setItem("isAdmin", "true");
         setMascotMood("excited");
         setLoginSuccess(true);
         toast({
