@@ -155,7 +155,7 @@ const AdminDashboard = () => {
   }, []);
 
   useEffect(() => {
-    const isAdmin = localStorage.getItem("isAdmin");
+    const isAdmin = sessionStorage.getItem("isAdmin");
     if (!isAdmin) {
       navigate("/admin");
       return;
@@ -166,7 +166,7 @@ const AdminDashboard = () => {
   const fetchData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const adminToken = localStorage.getItem("adminToken");
+      const adminToken = sessionStorage.getItem("adminToken");
       
       const { data, error } = await supabase.functions.invoke("admin-get-users", {
         body: { adminToken },
@@ -206,7 +206,7 @@ const AdminDashboard = () => {
 
   const handleApprove = async (userId: string) => {
     try {
-      const adminToken = localStorage.getItem("adminToken");
+      const adminToken = sessionStorage.getItem("adminToken");
       const { error } = await supabase.functions.invoke("admin-approve-user", {
         body: { userId, action: "approve", adminToken },
       });
@@ -229,7 +229,7 @@ const AdminDashboard = () => {
 
   const handleReject = async (userId: string) => {
     try {
-      const adminToken = localStorage.getItem("adminToken");
+      const adminToken = sessionStorage.getItem("adminToken");
       const { error } = await supabase.functions.invoke("admin-approve-user", {
         body: { userId, action: "reject", adminToken },
       });
@@ -251,8 +251,8 @@ const AdminDashboard = () => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("adminToken");
-    localStorage.removeItem("isAdmin");
+    sessionStorage.removeItem("adminToken");
+    sessionStorage.removeItem("isAdmin");
     navigate("/admin?loggedOut=true");
   };
 
