@@ -26,6 +26,7 @@ const Auth = () => {
   const [mascotMood, setMascotMood] = useState<MascotMood>("happy");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<{ type: "login" | "signup"; message: string } | null>(null);
+  const [rejected, setRejected] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   
@@ -69,7 +70,9 @@ const Auth = () => {
           navigate("/");
       }
     } else if (roleData.status === "rejected") {
-      toast.error("Your account has been rejected. Please contact admin.");
+      setAuthSuccess(null);
+      setRejected(true);
+      setMascotMood("concerned");
       await supabase.auth.signOut();
     }
   };
@@ -112,6 +115,7 @@ const Auth = () => {
     setLoading(true);
     setAuthError(null);
     setAuthSuccess(null);
+    setRejected(false);
     setMascotMood("thinking");
 
     const { error } = await supabase.auth.signInWithPassword({
@@ -193,12 +197,14 @@ const Auth = () => {
   };
 
   const getCardHeaderIcon = () => {
+    if (rejected) return <Shield className="w-8 h-8 text-white animate-[pulse_0.5s_ease-in-out]" />;
     if (authError) return <XCircle className="w-8 h-8 text-white animate-[pulse_0.5s_ease-in-out]" />;
     if (authSuccess) return <CheckCircle className="w-8 h-8 text-white animate-[scale-in_0.3s_ease-out]" />;
     return <Activity className="w-8 h-8 text-primary-foreground" />;
   };
 
   const getCardHeaderStyle = () => {
+    if (rejected) return 'bg-gradient-to-br from-orange-500 to-orange-700';
     if (authError) return 'bg-gradient-to-br from-red-500 to-red-600';
     if (authSuccess) return 'bg-gradient-to-br from-green-500 to-green-600';
     return 'bg-primary';
@@ -250,6 +256,7 @@ const Auth = () => {
           </div>
 
           <Card className={`shadow-xl border-0 bg-card/80 backdrop-blur-sm transition-all duration-300 ${
+            rejected ? 'ring-2 ring-orange-500/50 animate-[shake_0.5s_ease-in-out]' :
             authError ? 'ring-2 ring-red-500/50 animate-[shake_0.5s_ease-in-out]' : ''
           } ${authSuccess ? 'ring-2 ring-green-500/50' : ''}`}>
             <CardHeader className="text-center pb-2">
@@ -257,22 +264,28 @@ const Auth = () => {
                 {getCardHeaderIcon()}
               </div>
               <CardTitle className={`text-2xl font-bold transition-colors duration-300 ${
+                rejected ? 'text-orange-600 dark:text-orange-400' :
                 authError ? 'text-red-600 dark:text-red-400' : authSuccess ? 'text-green-600 dark:text-green-400' : ''
               }`}>
-                {authError 
-                  ? 'Oops! Something went wrong' 
-                  : authSuccess 
-                    ? authSuccess.type === 'signup' ? 'Account Created!' : 'Welcome Back!'
-                    : 'Welcome Back'}
+                {rejected
+                  ? 'Account Rejected'
+                  : authError 
+                    ? 'Oops! Something went wrong' 
+                    : authSuccess 
+                      ? authSuccess.type === 'signup' ? 'Account Created!' : 'Welcome Back!'
+                      : 'Welcome Back'}
               </CardTitle>
               <CardDescription className={`transition-colors duration-300 ${
+                rejected ? 'text-orange-500/80' :
                 authError ? 'text-red-500/80' : authSuccess ? 'text-green-500/80' : 'text-muted-foreground'
               }`}>
-                {authError 
-                  ? "Let's try that again"
-                  : authSuccess 
-                    ? authSuccess.message
-                    : 'Sign in to access your dashboard'}
+                {rejected
+                  ? 'Your account has been rejected by an administrator'
+                  : authError 
+                    ? "Let's try that again"
+                    : authSuccess 
+                      ? authSuccess.message
+                      : 'Sign in to access your dashboard'}
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-4">
@@ -295,6 +308,19 @@ const Auth = () => {
                 </TabsList>
                 
                 <TabsContent value="login" className="space-y-0">
+                  {rejected && (
+                    <div className="flex items-start gap-3 p-4 mb-4 bg-orange-50 dark:bg-orange-950/30 rounded-lg border border-orange-300 dark:border-orange-800 animate-[fade-in_0.3s_ease-out]">
+                      <Shield className="h-5 w-5 text-orange-600 dark:text-orange-400 mt-0.5 flex-shrink-0" />
+                      <div>
+                        <p className="text-sm font-semibold text-orange-800 dark:text-orange-300">
+                          Account Rejected
+                        </p>
+                        <p className="text-xs text-orange-700 dark:text-orange-400/80 mt-1">
+                          Your registration was reviewed and rejected by an administrator. Please contact the clinic for more information.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   <form onSubmit={handleLogin} className="space-y-5">
                     <div className="space-y-2">
                       <Label htmlFor="login-email" className="text-sm font-medium">
