@@ -58,12 +58,12 @@ serve(async (req) => {
     let passwordValid = false;
 
     if (isHashed) {
-      passwordValid = await bcrypt.compare(password, admin.password_hash);
+      passwordValid = bcrypt.compareSync(password, admin.password_hash);
     } else {
       // Legacy plaintext comparison — migrate to bcrypt on success
       if (admin.password_hash === password) {
         passwordValid = true;
-        const hashed = await bcrypt.hash(password);
+        const hashed = bcrypt.hashSync(password, 10);
         await supabase
           .from("admin_credentials")
           .update({ password_hash: hashed })
