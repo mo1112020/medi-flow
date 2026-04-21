@@ -13,6 +13,7 @@ import PatientForm from "./pages/PatientForm";
 import PatientDetail from "./pages/PatientDetail";
 import Appointments from "./pages/Appointments";
 import AppointmentBooking from "./pages/AppointmentBooking";
+import AppointmentDetail from "./pages/AppointmentDetail";
 import Staff from "./pages/Staff";
 import Reports from "./pages/Reports";
 import ShiftTracker from "./pages/ShiftTracker";
@@ -46,6 +47,7 @@ const App = () => (
           <Route path="/appointments" element={<Appointments />} />
           <Route path="/appointments/new" element={<AppointmentBooking />} />
           <Route path="/appointments/book" element={<AppointmentBooking />} />
+          <Route path="/appointments/:id" element={<AppointmentDetail />} />
           <Route path="/staff" element={<Staff />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/shift-tracker" element={<ShiftTracker />} />
