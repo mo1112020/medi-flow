@@ -42,8 +42,8 @@ const SessionTimeoutWarning = ({ isAdmin = false }: SessionTimeoutWarningProps) 
   }, [resetTimer]);
 
   useEffect(() => {
-    let inactivityTimer: NodeJS.Timeout;
-    let warningTimer: NodeJS.Timeout;
+    let inactivityTimer: ReturnType<typeof setTimeout>;
+    let warningTimer: ReturnType<typeof setTimeout>;
 
     const startTimers = () => {
       // Clear existing timers
