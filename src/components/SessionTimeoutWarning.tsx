@@ -89,7 +89,7 @@ const SessionTimeoutWarning = ({ isAdmin = false }: SessionTimeoutWarningProps) 
 
   // Countdown timer when warning is shown
   useEffect(() => {
-    let countdownInterval: NodeJS.Timeout;
+    let countdownInterval: ReturnType<typeof setInterval>;
 
     if (showWarning && countdown > 0) {
       countdownInterval = setInterval(() => {
