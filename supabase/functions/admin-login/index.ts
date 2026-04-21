@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import * as bcrypt from "https://deno.land/x/bcrypt@v0.4.1/mod.ts";
+import bcrypt from "npm:bcryptjs@2.4.3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,12 +58,12 @@ serve(async (req) => {
     let passwordValid = false;
 
     if (isHashed) {
-      passwordValid = await bcrypt.compare(password, admin.password_hash);
+      passwordValid = bcrypt.compareSync(password, admin.password_hash);
     } else {
       // Legacy plaintext comparison — migrate to bcrypt on success
       if (admin.password_hash === password) {
         passwordValid = true;
-        const hashed = await bcrypt.hash(password);
+        const hashed = bcrypt.hashSync(password, 10);
         await supabase
           .from("admin_credentials")
           .update({ password_hash: hashed })
