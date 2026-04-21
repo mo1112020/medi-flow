@@ -535,7 +535,7 @@ const ReceptionistDashboard = () => {
                         key={apt.id}
                         className="flex items-center gap-4 p-4 border border-border/50 rounded-xl hover:bg-muted/30 transition-all animate-fade-in cursor-pointer"
                         style={{ animationDelay: `${index * 50}ms` }}
-                        onClick={() => navigate(`/appointments/${apt.id}`)}
+                        onClick={() => navigate("/appointments")}
                       >
                         <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white font-semibold ${
                           apt.patients?.gender === 'male' 
