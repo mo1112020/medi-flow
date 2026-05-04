@@ -1,7 +1,8 @@
-import { Home, Users, Calendar, UserCog, BarChart3, LogOut, Activity, Clock, Stethoscope, FileText, Download, Plus } from "lucide-react";
+import { Home, Users, Calendar, UserCog, BarChart3, LogOut, Activity, Clock, Stethoscope, FileText, Plus } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/lib/firebase";
+import { signOut } from "firebase/auth";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useUserRole } from "@/hooks/useUserRole";
@@ -13,15 +14,10 @@ const Sidebar = () => {
   const { isAdmin, isDoctor, isReceptionist, isNurse } = useUserRole();
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      toast.error("Error logging out");
-    } else {
-      navigate("/auth?loggedOut=true");
-    }
+    await signOut(auth);
+    navigate("/auth?loggedOut=true");
   };
 
-  // RBAC menu items based on role specifications
   const menuItems = [
     { icon: Home, label: "Dashboard", path: "/", roles: ["admin"] },
     { icon: Stethoscope, label: "Doctor Dashboard", path: "/doctor-dashboard", roles: ["doctor"] },
@@ -45,14 +41,10 @@ const Sidebar = () => {
     return false;
   });
 
-  // Check if a path is active (exact match)
-  const isActive = (path: string) => {
-    return location.pathname === path;
-  };
+  const isActive = (path: string) => location.pathname === path;
 
   return (
     <aside className="w-64 bg-gradient-to-b from-card via-card to-card/95 border-r border-border/50 flex flex-col h-screen shadow-lg">
-      {/* Logo Section */}
       <div className="p-6 border-b border-border/50">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-md">
@@ -64,8 +56,7 @@ const Sidebar = () => {
           </div>
         </div>
       </div>
-      
-      {/* Navigation */}
+
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {filteredMenuItems.map((item) => {
           const active = isActive(item.path);
@@ -76,22 +67,17 @@ const Sidebar = () => {
               end
               className={cn(
                 "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group",
-                active 
-                  ? "bg-primary text-primary-foreground shadow-md" 
+                active
+                  ? "bg-primary text-primary-foreground shadow-md"
                   : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               )}
               activeClassName=""
             >
               <div className={cn(
                 "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200",
-                active 
-                  ? "bg-primary-foreground/20" 
-                  : "bg-muted/50 group-hover:bg-accent"
+                active ? "bg-primary-foreground/20" : "bg-muted/50 group-hover:bg-accent"
               )}>
-                <item.icon className={cn(
-                  "h-4 w-4 transition-transform duration-200",
-                  active ? "" : "group-hover:scale-110"
-                )} />
+                <item.icon className={cn("h-4 w-4 transition-transform duration-200", active ? "" : "group-hover:scale-110")} />
               </div>
               <span>{item.label}</span>
             </NavLink>
@@ -99,10 +85,9 @@ const Sidebar = () => {
         })}
       </nav>
 
-      {/* Logout Section */}
       <div className="p-3 border-t border-border/50">
-        <Button 
-          variant="ghost" 
+        <Button
+          variant="ghost"
           className="w-full justify-start gap-3 px-4 py-3 h-auto rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all duration-200 group"
           onClick={handleLogout}
         >

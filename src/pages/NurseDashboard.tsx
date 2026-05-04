@@ -2,7 +2,8 @@ import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar, Activity, Clock, Heart, Users, Stethoscope, ClipboardList, TrendingUp, ArrowRight, Timer } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/lib/firebase";
+import { collection, getDocs, query, where, orderBy, limit, doc, getDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -22,21 +23,17 @@ const NurseDashboard = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Check if nurse has an active shift (no end_time)
   const { data: activeShift, isLoading: shiftLoading } = useQuery({
     queryKey: ["nurseActiveShift"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = auth.currentUser;
       if (!user) return null;
-
-      const { data } = await supabase
-        .from("nurse_shifts")
-        .select("*")
-        .eq("nurse_id", user.id)
-        .is("end_time", null)
-        .maybeSingle();
-
-      return data;
+      const snap = await getDocs(query(
+        collection(db, "nurse_shifts"),
+        where("nurse_id", "==", user.uid),
+        orderBy("start_time", "desc")
+      ));
+      return snap.docs.map(d => ({ id: d.id, ...d.data() })).find((s: any) => !s.end_time) || null;
     },
   });
 
@@ -44,11 +41,8 @@ const NurseDashboard = () => {
     queryKey: ["todayAppointmentsCount"],
     queryFn: async () => {
       const today = new Date().toISOString().split("T")[0];
-      const { count } = await supabase
-        .from("appointments")
-        .select("*", { count: "exact", head: true })
-        .eq("appointment_date", today);
-      return count || 0;
+      const snap = await getDocs(query(collection(db, "appointments"), where("appointment_date", "==", today)));
+      return snap.size;
     },
   });
 
@@ -56,41 +50,34 @@ const NurseDashboard = () => {
     queryKey: ["vitalsRecordedToday"],
     queryFn: async () => {
       const today = new Date().toISOString().split("T")[0];
-      const { count } = await supabase
-        .from("patient_vitals")
-        .select("*", { count: "exact", head: true })
-        .gte("created_at", `${today}T00:00:00`)
-        .lte("created_at", `${today}T23:59:59`);
-      return count || 0;
+      const snap = await getDocs(query(
+        collection(db, "patient_vitals"),
+        where("created_at", ">=", `${today}T00:00:00`),
+        where("created_at", "<=", `${today}T23:59:59`)
+      ));
+      return snap.size;
     },
   });
 
   const { data: weeklyHours, isLoading: weeklyLoading } = useQuery({
     queryKey: ["nurseWeeklyHours"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = auth.currentUser;
       if (!user) return 0;
-
       const today = new Date();
       const weekStart = format(startOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd');
       const weekEnd = format(new Date(endOfWeek(today, { weekStartsOn: 1 }).getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
-
-      const { data } = await supabase
-        .from("nurse_shifts")
-        .select("*")
-        .eq("nurse_id", user.id)
-        .gte("start_time", weekStart)
-        .lt("start_time", weekEnd);
-
-      const totalHours = (data || []).reduce((total, shift) => {
-        if (!shift.start_time) return total;
+      const snap = await getDocs(query(
+        collection(db, "nurse_shifts"),
+        where("nurse_id", "==", user.uid),
+        orderBy("start_time")
+      ));
+      const shifts = snap.docs.map(d => d.data()).filter((s: any) => s.start_time >= weekStart && s.start_time < weekEnd);
+      return shifts.reduce((total, shift: any) => {
         const startTime = new Date(shift.start_time);
         const endTime = shift.end_time ? new Date(shift.end_time) : new Date();
-        const hours = (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
-        return total + hours;
+        return total + (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
       }, 0);
-
-      return totalHours;
     },
   });
 
@@ -98,27 +85,24 @@ const NurseDashboard = () => {
     queryKey: ["pendingAppointmentsToday"],
     queryFn: async () => {
       const today = new Date().toISOString().split("T")[0];
-      const { count } = await supabase
-        .from("appointments")
-        .select("*", { count: "exact", head: true })
-        .eq("appointment_date", today)
-        .eq("status", "pending");
-      return count || 0;
+      const snap = await getDocs(query(
+        collection(db, "appointments"),
+        where("appointment_date", "==", today),
+        where("status", "==", "pending")
+      ));
+      return snap.size;
     },
   });
 
   const { data: recentVitals, isLoading: recentVitalsLoading } = useQuery({
     queryKey: ["recentVitalsRecords"],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("patient_vitals")
-        .select(`
-          *,
-          patients:patient_id (full_name)
-        `)
-        .order("created_at", { ascending: false })
-        .limit(5);
-      return data || [];
+      const snap = await getDocs(query(collection(db, "patient_vitals"), orderBy("created_at", "desc"), limit(5)));
+      const vitals = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const patientIds = [...new Set(vitals.map(v => v.patient_id).filter(Boolean))];
+      const patientDocs = await Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id))));
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return vitals.map(v => ({ ...v, patients: patientMap[v.patient_id] || null }));
     },
   });
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 const RoleBasedRedirect = () => {
@@ -8,58 +10,42 @@ const RoleBasedRedirect = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const checkUserAndRedirect = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session) {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
         navigate("/auth");
+        setLoading(false);
         return;
       }
 
-      // Get user role
-      const { data: roleData } = await supabase
-        .from("user_roles")
-        .select("role, status")
-        .eq("user_id", session.user.id)
-        .maybeSingle();
-
-      if (!roleData) {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (!snap.exists()) {
         navigate("/auth");
+        setLoading(false);
         return;
       }
 
-      if (roleData.status === "pending") {
+      const { role, status } = snap.data();
+
+      if (status === "pending") {
         navigate("/pending-approval");
-        return;
-      }
-
-      if (roleData.status === "rejected") {
-        await supabase.auth.signOut();
+      } else if (status === "rejected") {
+        await auth.signOut();
         navigate("/auth");
-        return;
+      } else {
+        switch (role) {
+          case "doctor": navigate("/doctor-dashboard"); break;
+          case "nurse": navigate("/nurse-dashboard"); break;
+          case "receptionist": navigate("/receptionist-dashboard"); break;
+          case "admin": navigate("/admin/dashboard"); break;
+          default: navigate("/auth");
+        }
       }
-
-      // Redirect based on role
-      switch (roleData.role) {
-        case "doctor":
-          navigate("/doctor-dashboard");
-          break;
-        case "nurse":
-          navigate("/nurse-dashboard");
-          break;
-        case "receptionist":
-          navigate("/receptionist-dashboard");
-          break;
-        case "admin":
-          navigate("/admin/dashboard");
-          break;
-        default:
-          navigate("/auth");
-      }
-    };
-
-    checkUserAndRedirect();
+      setLoading(false);
+    });
+    return unsubscribe;
   }, [navigate]);
+
+  if (!loading) return null;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">

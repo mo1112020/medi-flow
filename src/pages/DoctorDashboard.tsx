@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/lib/firebase";
+import { collection, getDocs, query, where, orderBy, limit, doc, getDoc, updateDoc, addDoc } from "firebase/firestore";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -48,189 +49,137 @@ const DoctorDashboard = () => {
   const [selectedPatientId, setSelectedPatientId] = useState<string>("");
   const [patientSearch, setPatientSearch] = useState("");
 
-  // Get current user
-  const { data: currentUser } = useQuery({
-    queryKey: ["currentUser"],
+  const currentUser = auth.currentUser;
+
+  const { data: doctorRecord, isPending: doctorLoading } = useQuery({
+    queryKey: ["doctorRecord", currentUser?.uid],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      return user;
+      if (!currentUser?.uid) return null;
+      const snap = await getDocs(query(collection(db, "doctors"), where("user_id", "==", currentUser.uid)));
+      if (snap.empty) return null;
+      return { id: snap.docs[0].id, ...snap.docs[0].data() } as any;
     },
+    enabled: !!currentUser?.uid,
   });
 
-  // Get doctor record for current user
-  const { data: doctorRecord } = useQuery({
-    queryKey: ["doctorRecord", currentUser?.id],
-    queryFn: async () => {
-      if (!currentUser?.id) return null;
-      const { data, error } = await supabase
-        .from("doctors")
-        .select("*")
-        .eq("user_id", currentUser.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!currentUser?.id,
-  });
-
-  // Get today's appointments
   const today = new Date().toISOString().split("T")[0];
   const { data: todayAppointments, isLoading: loadingAppointments } = useQuery({
     queryKey: ["doctorTodayAppointments", doctorRecord?.id],
     queryFn: async () => {
       if (!doctorRecord?.id) return [];
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(`
-          *,
-          patients:patient_id (id, full_name, age, gender, contact)
-        `)
-        .eq("doctor_id", doctorRecord.id)
-        .eq("appointment_date", today)
-        .order("appointment_time", { ascending: true });
-      if (error) throw error;
-      return data || [];
+      const snap = await getDocs(query(
+        collection(db, "appointments"),
+        where("doctor_id", "==", doctorRecord.id),
+        where("appointment_date", "==", today),
+        orderBy("appointment_time")
+      ));
+      const apts = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const patientIds = [...new Set(apts.map(a => a.patient_id).filter(Boolean))];
+      const patientDocs = await Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id))));
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return apts.map(a => ({ ...a, patients: patientMap[a.patient_id] || null }));
     },
     enabled: !!doctorRecord?.id,
   });
 
-  // Get all patients
   const { data: patients } = useQuery({
     queryKey: ["allPatients"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("patients")
-        .select("id, full_name")
-        .order("full_name");
-      if (error) throw error;
-      return data || [];
+      const snap = await getDocs(query(collection(db, "patients"), orderBy("full_name")));
+      return snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
     },
   });
 
-  // Get patient vitals (test results from nurse)
   const { data: patientVitals } = useQuery({
     queryKey: ["patientVitals"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("patient_vitals")
-        .select(`
-          *,
-          patients:patient_id (full_name)
-        `)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return data || [];
+      const snap = await getDocs(query(collection(db, "patient_vitals"), orderBy("created_at", "desc"), limit(20)));
+      const vitals = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const patientIds = [...new Set(vitals.map(v => v.patient_id).filter(Boolean))];
+      const patientDocs = await Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id))));
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return vitals.map(v => ({ ...v, patients: patientMap[v.patient_id] || null }));
     },
   });
 
-  // Get patient documents (test files from nurse)
   const { data: patientDocuments } = useQuery({
     queryKey: ["patientDocuments"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("patient_documents")
-        .select(`
-          *,
-          patients:patient_id (full_name)
-        `)
-        .order("uploaded_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return data || [];
+      const snap = await getDocs(query(collection(db, "patient_documents"), orderBy("uploaded_at", "desc"), limit(20)));
+      const documents = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const patientIds = [...new Set(documents.map(d => d.patient_id).filter(Boolean))];
+      const patientDocs = await Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id))));
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return documents.map(d => ({ ...d, patients: patientMap[d.patient_id] || null }));
     },
   });
 
-  // Get prescriptions by this doctor
   const { data: prescriptions } = useQuery({
     queryKey: ["doctorPrescriptions", doctorRecord?.id],
     queryFn: async () => {
       if (!doctorRecord?.id) return [];
-      const { data, error } = await supabase
-        .from("prescriptions")
-        .select(`
-          *,
-          patients:patient_id (full_name)
-        `)
-        .eq("doctor_id", doctorRecord.id)
-        .order("created_at", { ascending: false })
-        .limit(10);
-      if (error) throw error;
-      return data || [];
+      const snap = await getDocs(query(
+        collection(db, "prescriptions"),
+        where("doctor_id", "==", doctorRecord.id),
+        orderBy("created_at", "desc"),
+        limit(10)
+      ));
+      const prescs = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const patientIds = [...new Set(prescs.map(p => p.patient_id).filter(Boolean))];
+      const patientDocs = await Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id))));
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return prescs.map(p => ({ ...p, patients: patientMap[p.patient_id] || null }));
     },
     enabled: !!doctorRecord?.id,
   });
 
-  // Get sent requests
   const { data: sentRequests } = useQuery({
-    queryKey: ["doctorSentRequests", currentUser?.id],
+    queryKey: ["doctorSentRequests", currentUser?.uid],
     queryFn: async () => {
-      if (!currentUser?.id) return [];
-      const { data, error } = await supabase
-        .from("staff_requests")
-        .select("*")
-        .eq("from_user_id", currentUser.id)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return data || [];
+      if (!currentUser?.uid) return [];
+      const snap = await getDocs(query(
+        collection(db, "staff_requests"),
+        where("from_user_id", "==", currentUser.uid),
+        orderBy("created_at", "desc"),
+        limit(20)
+      ));
+      return snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
     },
-    enabled: !!currentUser?.id,
+    enabled: !!currentUser?.uid,
   });
 
-  // Get received notes/requests (from receptionist/nurse to this doctor)
   const { data: receivedNotes } = useQuery({
-    queryKey: ["doctorReceivedNotes", currentUser?.id],
-    enabled: !!currentUser?.id,
+    queryKey: ["doctorReceivedNotes", currentUser?.uid],
+    enabled: !!currentUser?.uid,
     queryFn: async () => {
-      const { data: notes, error } = await supabase
-        .from("staff_requests")
-        .select("*")
-        .eq("to_role", "doctor")
-        .eq("to_user_id", currentUser!.id)
-        .order("created_at", { ascending: false })
-        .limit(20);
-
-      if (error) throw error;
-
-      const fromIds = Array.from(
-        new Set((notes ?? []).map((n: any) => n.from_user_id).filter(Boolean))
-      ) as string[];
-
-      const fromNameById = new Map<string, string>();
-      if (fromIds.length) {
-        const { data: profiles, error: profilesError } = await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .in("id", fromIds);
-        if (profilesError) throw profilesError;
-        (profiles ?? []).forEach((p: any) => {
-          fromNameById.set(p.id, p.full_name);
-        });
-      }
-
-      return (notes ?? []).map((n: any) => ({
-        ...n,
-        from_full_name: fromNameById.get(n.from_user_id) ?? null,
-      }));
+      const snap = await getDocs(query(
+        collection(db, "staff_requests"),
+        where("to_role", "==", "doctor"),
+        where("to_user_id", "==", currentUser!.uid),
+        orderBy("created_at", "desc"),
+        limit(20)
+      ));
+      const notes = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const fromIds = [...new Set(notes.map(n => n.from_user_id).filter(Boolean))];
+      const userDocs = await Promise.all(fromIds.map(id => getDoc(doc(db, "users", id))));
+      const userMap = Object.fromEntries(userDocs.filter(d => d.exists()).map(d => [d.id, (d.data() as any).full_name]));
+      return notes.map(n => ({ ...n, from_full_name: userMap[n.from_user_id] || null }));
     },
   });
 
-  // Send request mutation
   const sendRequest = useMutation({
     mutationFn: async () => {
-      if (!currentUser?.id || !requestMessage.trim()) {
-        throw new Error("Missing required fields");
-      }
-      const { error } = await supabase.from("staff_requests").insert({
-        from_user_id: currentUser.id,
+      if (!currentUser?.uid || !requestMessage.trim()) throw new Error("Missing required fields");
+      await addDoc(collection(db, "staff_requests"), {
+        from_user_id: currentUser.uid,
         to_role: requestTarget,
         request_type: requestPriority === "urgent" ? "order" : "ask",
         priority: requestPriority,
         message: requestMessage,
         patient_id: selectedPatientId || null,
+        status: "pending",
+        created_at: new Date().toISOString(),
       });
-      if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Request sent successfully");
@@ -241,23 +190,13 @@ const DoctorDashboard = () => {
       queryClient.invalidateQueries({ queryKey: ["doctorSentRequests"] });
     },
     onError: (error: any) => {
-      console.error("Failed to send request", error);
-      const msg = typeof error?.message === "string" ? error.message : "Failed to send request";
-      const code = typeof error?.code === "string" ? ` (${error.code})` : "";
-      const details = typeof error?.details === "string" ? error.details : "";
-      const hint = typeof error?.hint === "string" ? error.hint : "";
-      toast.error([`${msg}${code}`, details, hint].filter(Boolean).join(" — "));
+      toast.error(error?.message || "Failed to send request");
     },
   });
 
-  // Update appointment status mutation
   const updateAppointmentStatus = useMutation({
     mutationFn: async ({ appointmentId, status }: { appointmentId: string; status: "pending" | "confirmed" | "completed" | "cancelled" }) => {
-      const { error } = await supabase
-        .from("appointments")
-        .update({ status })
-        .eq("id", appointmentId);
-      if (error) throw error;
+      await updateDoc(doc(db, "appointments", appointmentId), { status });
     },
     onSuccess: () => {
       toast.success("Appointment status updated");
@@ -268,14 +207,9 @@ const DoctorDashboard = () => {
     },
   });
 
-  // Mark note as completed mutation
   const markNoteCompleted = useMutation({
     mutationFn: async (noteId: string) => {
-      const { error } = await supabase
-        .from("staff_requests")
-        .update({ status: "completed" })
-        .eq("id", noteId);
-      if (error) throw error;
+      await updateDoc(doc(db, "staff_requests", noteId), { status: "completed" });
     },
     onSuccess: () => {
       toast.success("Note marked as completed");
@@ -300,8 +234,7 @@ const DoctorDashboard = () => {
     p.full_name.toLowerCase().includes(patientSearch.toLowerCase())
   ) || [];
 
-  // Loading state
-  const isLoading = !currentUser || !doctorRecord;
+  const isLoading = !currentUser || doctorLoading;
 
   if (isLoading) {
     return (

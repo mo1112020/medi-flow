@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isApproved() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    // users collection: each user can read/create their own doc; admin can read/update all
+    match /users/{userId} {
+      allow read: if request.auth != null &&
+        (request.auth.uid == userId || isAdmin());
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /patients/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /doctors/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /nurses/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /receptionists/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /appointments/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /prescriptions/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /nurse_shifts/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /receptionist_shifts/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /staff_requests/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+
+    match /vitals/{docId} {
+      allow read, write: if isAdmin() || isApproved();
+    }
+  }
+}

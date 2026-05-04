@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Plus, Search, Users, Phone, Mail, Calendar, ChevronRight, User2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,13 +19,9 @@ const Patients = () => {
   const { data: patients, isLoading } = useQuery({
     queryKey: ["patients"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("patients")
-        .select("*")
-        .order("created_at", { ascending: false });
-      
-      if (error) throw error;
-      return data;
+      const q = query(collection(db, "patients"), orderBy("created_at", "desc"));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
     },
   });
 
@@ -124,7 +121,8 @@ const Patients = () => {
                   <p className="text-2xl font-bold">
                     {patients?.filter(p => {
                       const today = new Date().toISOString().split('T')[0];
-                      return p.created_at.split('T')[0] === today;
+                      const dateStr = typeof p.created_at === "string" ? p.created_at : p.created_at?.toDate?.().toISOString() || "";
+                      return dateStr.split('T')[0] === today;
                     }).length || 0}
                   </p>
                   <p className="text-xs text-muted-foreground">Added Today</p>

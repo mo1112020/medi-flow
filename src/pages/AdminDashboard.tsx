@@ -4,10 +4,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { auth, db } from "@/lib/firebase";
+import { signOut, onAuthStateChanged } from "firebase/auth";
+import { collection, getDocs, doc, getDoc, updateDoc, query, orderBy, limit } from "firebase/firestore";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import SessionTimeoutWarning from "@/components/SessionTimeoutWarning";
 import {
@@ -44,26 +45,19 @@ import { Progress } from "@/components/ui/progress";
 
 interface UserRole {
   id: string;
-  user_id: string;
   role: string;
   status: string;
-  created_at: string;
-  approved_at: string | null;
-  profiles: {
-    id: string;
-    full_name: string;
-    email: string;
-    is_online: boolean;
-    last_active_at: string | null;
-  } | null;
+  full_name: string;
+  email: string;
+  created_at: any;
 }
 
 interface Shift {
   id: string;
   staff_id: string;
   role: string;
-  start_time: string;
-  end_time: string | null;
+  start_time: any;
+  end_time: any | null;
 }
 
 interface Doctor {
@@ -107,7 +101,7 @@ interface Stats {
 interface RecentPatient {
   id: string;
   full_name: string;
-  created_at: string;
+  created_at: any;
   gender: string;
 }
 
@@ -147,7 +141,6 @@ const AdminDashboard = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   const navigate = useNavigate();
-  const { toast } = useToast();
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -155,158 +148,179 @@ const AdminDashboard = () => {
   }, []);
 
   useEffect(() => {
-    const isAdmin = sessionStorage.getItem("isAdmin");
-    if (!isAdmin) {
-      navigate("/admin");
-      return;
-    }
-    fetchData();
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        navigate("/admin");
+        return;
+      }
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (!snap.exists() || snap.data().role !== "admin") {
+        await signOut(auth);
+        navigate("/admin");
+        return;
+      }
+      fetchData();
+    });
+    return unsubscribe;
   }, [navigate]);
 
   const fetchData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const adminToken = sessionStorage.getItem("adminToken");
-      
-      const { data, error } = await supabase.functions.invoke("admin-get-users", {
-        body: { adminToken },
+      const [usersSnap, patientsSnap, apptSnap, nurseShiftsSnap, receptionistShiftsSnap, doctorsSnap, nursesSnap, receptionistsSnap] =
+        await Promise.all([
+          getDocs(collection(db, "users")).catch((err) => { toast.error("Could not load users: " + err.message); return { docs: [] as any[], size: 0 }; }),
+          getDocs(collection(db, "patients")).catch(() => ({ docs: [] as any[], size: 0 })),
+          getDocs(collection(db, "appointments")).catch(() => ({ docs: [] as any[], size: 0 })),
+          getDocs(collection(db, "nurse_shifts")).catch(() => ({ docs: [] as any[] })),
+          getDocs(collection(db, "receptionist_shifts")).catch(() => ({ docs: [] as any[] })),
+          getDocs(collection(db, "doctors")).catch(() => ({ docs: [] as any[] })),
+          getDocs(collection(db, "nurses")).catch(() => ({ docs: [] as any[] })),
+          getDocs(collection(db, "receptionists")).catch(() => ({ docs: [] as any[] })),
+        ]);
+
+      const allUsers = usersSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as UserRole[];
+      setUsers(allUsers);
+
+      const allShifts = [
+        ...nurseShiftsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+        ...receptionistShiftsSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      ] as Shift[];
+      const activeShifts = allShifts.filter((s) => !s.end_time);
+      setShifts(activeShifts);
+
+      const doctorsList = doctorsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Doctor[];
+      const nursesList = nursesSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Nurse[];
+      const receptionistsList = receptionistsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Receptionist[];
+      setDoctors(doctorsList);
+      setNurses(nursesList);
+      setReceptionists(receptionistsList);
+
+      const today = new Date().toISOString().split("T")[0];
+      const allAppts = apptSnap.docs.map((d) => d.data());
+      const todayAppts = allAppts.filter((a) => {
+        const dateStr = a.date || a.appointment_date || "";
+        return typeof dateStr === "string" ? dateStr.startsWith(today) : false;
       });
 
-      if (error) throw error;
+      setAppointmentStats({
+        pending: todayAppts.filter((a) => a.status === "pending").length,
+        confirmed: todayAppts.filter((a) => a.status === "confirmed").length,
+        completed: todayAppts.filter((a) => a.status === "completed").length,
+        cancelled: todayAppts.filter((a) => a.status === "cancelled").length,
+        total: todayAppts.length,
+      });
 
-      setUsers(data.users || []);
-      setShifts(data.shifts || []);
-      setStats(data.stats);
-      setDoctors(data.doctors || []);
-      setNurses(data.nurses || []);
-      setReceptionists(data.receptionists || []);
-      setRecentPatients(data.recentPatients || []);
-      setAppointmentStats(data.appointmentStats || {
-        pending: 0,
-        confirmed: 0,
-        completed: 0,
-        cancelled: 0,
-        total: 0,
+      const recentPatientsQuery = query(collection(db, "patients"), orderBy("created_at", "desc"), limit(5));
+      const recentPatientsSnap = await getDocs(recentPatientsQuery).catch(() => ({ docs: [] as any[] }));
+      setRecentPatients(recentPatientsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as RecentPatient[]);
+
+      const pendingCount = allUsers.filter((u) => u.status === "pending").length;
+      setStats({
+        totalPatients: patientsSnap.size,
+        totalDoctors: doctorsList.length,
+        totalNurses: nursesList.length,
+        totalReceptionists: receptionistsList.length,
+        todayAppointments: todayAppts.length,
+        pendingApprovals: pendingCount,
+        totalStaff: doctorsList.length + nursesList.length + receptionistsList.length,
+        activeShifts: activeShifts.length,
       });
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Error", { description: error.message });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   };
 
-  const handleRefresh = () => {
-    fetchData(true);
-  };
+  const handleRefresh = () => fetchData(true);
 
   const handleApprove = async (userId: string) => {
     try {
-      const adminToken = sessionStorage.getItem("adminToken");
-      const { error } = await supabase.functions.invoke("admin-approve-user", {
-        body: { userId, action: "approve", adminToken },
-      });
-
-      if (error) throw error;
-
-      toast({
-        title: "User Approved",
-        description: "The user can now access the system",
-      });
+      await updateDoc(doc(db, "users", userId), { status: "approved" });
+      toast.success("User Approved", { description: "The user can now access the system" });
       fetchData();
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Error", { description: error.message });
     }
   };
 
   const handleReject = async (userId: string) => {
     try {
-      const adminToken = sessionStorage.getItem("adminToken");
-      const { error } = await supabase.functions.invoke("admin-approve-user", {
-        body: { userId, action: "reject", adminToken },
-      });
-
-      if (error) throw error;
-
-      toast({
-        title: "User Rejected",
-        description: "The user has been rejected",
-      });
+      await updateDoc(doc(db, "users", userId), { status: "rejected" });
+      toast.success("User Rejected", { description: "The user has been rejected" });
       fetchData();
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Error", { description: error.message });
     }
   };
 
-  const handleLogout = () => {
-    sessionStorage.removeItem("adminToken");
-    sessionStorage.removeItem("isAdmin");
+  const handleLogout = async () => {
+    await signOut(auth);
     navigate("/admin?loggedOut=true");
   };
 
   const pendingUsers = users.filter((u) => u.status === "pending");
-  const approvedUsers = users.filter((u) => u.status === "approved");
 
   const getRoleConfig = (role: string) => {
     switch (role) {
       case "doctor":
-        return { 
-          color: "text-blue-600", 
-          bg: "bg-blue-500/10", 
+        return {
+          color: "text-blue-600",
+          bg: "bg-blue-500/10",
           border: "border-blue-500/20",
           icon: Stethoscope,
-          gradient: "from-blue-500/20 to-blue-600/10"
+          gradient: "from-blue-500/20 to-blue-600/10",
         };
       case "nurse":
-        return { 
-          color: "text-emerald-600", 
-          bg: "bg-emerald-500/10", 
+        return {
+          color: "text-emerald-600",
+          bg: "bg-emerald-500/10",
           border: "border-emerald-500/20",
           icon: Heart,
-          gradient: "from-emerald-500/20 to-emerald-600/10"
+          gradient: "from-emerald-500/20 to-emerald-600/10",
         };
       case "receptionist":
-        return { 
-          color: "text-violet-600", 
-          bg: "bg-violet-500/10", 
+        return {
+          color: "text-violet-600",
+          bg: "bg-violet-500/10",
           border: "border-violet-500/20",
           icon: User,
-          gradient: "from-violet-500/20 to-violet-600/10"
+          gradient: "from-violet-500/20 to-violet-600/10",
         };
       default:
-        return { 
-          color: "text-muted-foreground", 
-          bg: "bg-muted", 
+        return {
+          color: "text-muted-foreground",
+          bg: "bg-muted",
           border: "border-border",
           icon: User,
-          gradient: "from-muted to-muted"
+          gradient: "from-muted to-muted",
         };
     }
   };
 
-  const isUserOnShift = (userId: string) => {
-    return shifts.some((s) => s.staff_id === userId && !s.end_time);
-  };
+  const isUserOnShift = (userId: string) => shifts.some((s) => s.staff_id === userId);
 
-  const getShiftDuration = (startTime: string) => {
-    const start = new Date(startTime);
+  const getShiftDuration = (startTime: any) => {
+    const start = startTime?.toDate ? startTime.toDate() : new Date(startTime);
     const now = new Date();
     const diffMs = now.getTime() - start.getTime();
     const hours = Math.floor(diffMs / (1000 * 60 * 60));
     const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
     return `${hours}h ${minutes}m`;
+  };
+
+  const formatDate = (value: any) => {
+    if (!value) return "";
+    const date = value?.toDate ? value.toDate() : new Date(value);
+    return date.toLocaleDateString();
+  };
+
+  const formatTime = (value: any) => {
+    if (!value) return "";
+    const date = value?.toDate ? value.toDate() : new Date(value);
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
   if (loading) {
@@ -341,14 +355,8 @@ const AdminDashboard = () => {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleRefresh}
-                disabled={refreshing}
-                className="gap-2"
-              >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing} className="gap-2">
+                <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
                 Refresh
               </Button>
               <Button variant="ghost" onClick={handleLogout} size="sm" className="gap-2 text-muted-foreground hover:text-destructive">
@@ -372,17 +380,17 @@ const AdminDashboard = () => {
                   </div>
                   <div>
                     <p className="font-semibold text-amber-800 dark:text-amber-400">
-                      {pendingUsers.length} Pending Approval{pendingUsers.length > 1 ? 's' : ''}
+                      {pendingUsers.length} Pending Approval{pendingUsers.length > 1 ? "s" : ""}
                     </p>
                     <p className="text-sm text-amber-700/80 dark:text-amber-500/80">
                       New staff registrations require your review
                     </p>
                   </div>
                 </div>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="border-amber-500/50 text-amber-700 hover:bg-amber-500/10"
-                  onClick={() => document.getElementById('pending-tab')?.click()}
+                  onClick={() => document.getElementById("pending-tab")?.click()}
                 >
                   Review Now
                   <ArrowUpRight className="w-4 h-4 ml-2" />
@@ -474,7 +482,7 @@ const AdminDashboard = () => {
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - Stats Overview */}
+          {/* Left Column */}
           <div className="space-y-6">
             {/* Appointment Breakdown */}
             <Card>
@@ -534,10 +542,7 @@ const AdminDashboard = () => {
                       </div>
                       <span className="text-sm font-bold text-blue-600">{stats.totalDoctors}</span>
                     </div>
-                    <Progress 
-                      value={stats.totalStaff > 0 ? (stats.totalDoctors / stats.totalStaff) * 100 : 0} 
-                      className="h-2 bg-blue-100 dark:bg-blue-950"
-                    />
+                    <Progress value={stats.totalStaff > 0 ? (stats.totalDoctors / stats.totalStaff) * 100 : 0} className="h-2 bg-blue-100 dark:bg-blue-950" />
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -547,10 +552,7 @@ const AdminDashboard = () => {
                       </div>
                       <span className="text-sm font-bold text-emerald-600">{stats.totalNurses}</span>
                     </div>
-                    <Progress 
-                      value={stats.totalStaff > 0 ? (stats.totalNurses / stats.totalStaff) * 100 : 0} 
-                      className="h-2 bg-emerald-100 dark:bg-emerald-950"
-                    />
+                    <Progress value={stats.totalStaff > 0 ? (stats.totalNurses / stats.totalStaff) * 100 : 0} className="h-2 bg-emerald-100 dark:bg-emerald-950" />
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -560,10 +562,7 @@ const AdminDashboard = () => {
                       </div>
                       <span className="text-sm font-bold text-violet-600">{stats.totalReceptionists}</span>
                     </div>
-                    <Progress 
-                      value={stats.totalStaff > 0 ? (stats.totalReceptionists / stats.totalStaff) * 100 : 0} 
-                      className="h-2 bg-violet-100 dark:bg-violet-950"
-                    />
+                    <Progress value={stats.totalStaff > 0 ? (stats.totalReceptionists / stats.totalStaff) * 100 : 0} className="h-2 bg-violet-100 dark:bg-violet-950" />
                   </div>
                 </div>
               </CardContent>
@@ -590,7 +589,7 @@ const AdminDashboard = () => {
                     {recentPatients.slice(0, 5).map((patient) => (
                       <div key={patient.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
                         <Avatar className="w-9 h-9">
-                          <AvatarFallback className={patient.gender === 'male' ? 'bg-blue-500/10 text-blue-600' : 'bg-pink-500/10 text-pink-600'}>
+                          <AvatarFallback className={patient.gender === "male" ? "bg-blue-500/10 text-blue-600" : "bg-pink-500/10 text-pink-600"}>
                             {patient.full_name?.charAt(0) || "?"}
                           </AvatarFallback>
                         </Avatar>
@@ -598,9 +597,7 @@ const AdminDashboard = () => {
                           <p className="text-sm font-medium truncate">{patient.full_name}</p>
                           <p className="text-xs text-muted-foreground capitalize">{patient.gender}</p>
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(patient.created_at).toLocaleDateString()}
-                        </p>
+                        <p className="text-xs text-muted-foreground">{formatDate(patient.created_at)}</p>
                       </div>
                     ))}
                   </div>
@@ -609,15 +606,11 @@ const AdminDashboard = () => {
             </Card>
           </div>
 
-          {/* Right Column - Tabs Content */}
+          {/* Right Column - Tabs */}
           <div className="lg:col-span-2">
             <Tabs defaultValue="pending" className="space-y-6">
               <TabsList className="grid w-full grid-cols-5 bg-muted/50 p-1 h-auto">
-                <TabsTrigger 
-                  id="pending-tab"
-                  value="pending" 
-                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
-                >
+                <TabsTrigger id="pending-tab" value="pending" className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm">
                   <AlertCircle className="w-4 h-4" />
                   <span className="hidden sm:inline">Pending</span>
                   {pendingUsers.length > 0 && (
@@ -626,31 +619,19 @@ const AdminDashboard = () => {
                     </Badge>
                   )}
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="doctors" 
-                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
-                >
+                <TabsTrigger value="doctors" className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm">
                   <Stethoscope className="w-4 h-4" />
                   <span className="hidden sm:inline">Doctors</span>
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="nurses" 
-                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
-                >
+                <TabsTrigger value="nurses" className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm">
                   <Heart className="w-4 h-4" />
                   <span className="hidden sm:inline">Nurses</span>
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="receptionists" 
-                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
-                >
+                <TabsTrigger value="receptionists" className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm">
                   <User className="w-4 h-4" />
                   <span className="hidden sm:inline">Reception</span>
                 </TabsTrigger>
-                <TabsTrigger 
-                  value="shifts" 
-                  className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm"
-                >
+                <TabsTrigger value="shifts" className="flex items-center gap-2 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-sm">
                   <Clock className="w-4 h-4" />
                   <span className="hidden sm:inline">Shifts</span>
                 </TabsTrigger>
@@ -685,20 +666,17 @@ const AdminDashboard = () => {
                           const roleConfig = getRoleConfig(user.role);
                           const RoleIcon = roleConfig.icon;
                           return (
-                            <div
-                              key={user.id}
-                              className={`p-4 rounded-xl border-2 border-dashed bg-gradient-to-r ${roleConfig.gradient} hover:border-solid transition-all`}
-                            >
+                            <div key={user.id} className={`p-4 rounded-xl border-2 border-dashed bg-gradient-to-r ${roleConfig.gradient} hover:border-solid transition-all`}>
                               <div className="flex items-start justify-between gap-4">
                                 <div className="flex items-start gap-4">
                                   <Avatar className="w-12 h-12 border-2 border-background shadow-sm">
                                     <AvatarFallback className={`${roleConfig.bg} ${roleConfig.color}`}>
-                                      {user.profiles?.full_name?.charAt(0) || "?"}
+                                      {user.full_name?.charAt(0) || "?"}
                                     </AvatarFallback>
                                   </Avatar>
                                   <div className="space-y-1">
                                     <div className="flex items-center gap-2">
-                                      <p className="font-semibold">{user.profiles?.full_name || "Unknown"}</p>
+                                      <p className="font-semibold">{user.full_name || "Unknown"}</p>
                                       <Badge className={`${roleConfig.bg} ${roleConfig.color} ${roleConfig.border} border`}>
                                         <RoleIcon className="w-3 h-3 mr-1" />
                                         {user.role}
@@ -706,29 +684,20 @@ const AdminDashboard = () => {
                                     </div>
                                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                       <Mail className="w-3.5 h-3.5" />
-                                      <span>{user.profiles?.email}</span>
+                                      <span>{user.email}</span>
                                     </div>
                                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                       <Clock className="w-3 h-3" />
-                                      <span>Requested {new Date(user.created_at).toLocaleDateString()}</span>
+                                      <span>Requested {formatDate(user.created_at)}</span>
                                     </div>
                                   </div>
                                 </div>
                                 <div className="flex flex-col sm:flex-row gap-2">
-                                  <Button
-                                    size="sm"
-                                    onClick={() => handleApprove(user.user_id)}
-                                    className="bg-emerald-600 hover:bg-emerald-700 shadow-sm"
-                                  >
+                                  <Button size="sm" onClick={() => handleApprove(user.id)} className="bg-emerald-600 hover:bg-emerald-700 shadow-sm">
                                     <CheckCircle className="w-4 h-4 mr-1" />
                                     Approve
                                   </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleReject(user.user_id)}
-                                    className="border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                                  >
+                                  <Button size="sm" variant="outline" onClick={() => handleReject(user.id)} className="border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950">
                                     <XCircle className="w-4 h-4 mr-1" />
                                     Reject
                                   </Button>
@@ -768,10 +737,7 @@ const AdminDashboard = () => {
                     ) : (
                       <div className="grid gap-4">
                         {doctors.map((doctor) => (
-                          <div
-                            key={doctor.id}
-                            className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-blue-500/5 to-transparent hover:shadow-md transition-all"
-                          >
+                          <div key={doctor.id} className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-blue-500/5 to-transparent hover:shadow-md transition-all">
                             <div className="flex items-center gap-4">
                               <Avatar className="w-12 h-12 border-2 border-blue-200">
                                 <AvatarFallback className="bg-blue-500/10 text-blue-600 font-semibold">
@@ -831,12 +797,7 @@ const AdminDashboard = () => {
                         {nurses.map((nurse) => {
                           const onShift = isUserOnShift(nurse.user_id);
                           return (
-                            <div
-                              key={nurse.id}
-                              className={`flex items-center justify-between p-4 rounded-xl border transition-all hover:shadow-md ${
-                                onShift ? 'bg-gradient-to-r from-emerald-500/10 to-transparent border-emerald-500/30' : 'bg-gradient-to-r from-emerald-500/5 to-transparent'
-                              }`}
-                            >
+                            <div key={nurse.id} className={`flex items-center justify-between p-4 rounded-xl border transition-all hover:shadow-md ${onShift ? "bg-gradient-to-r from-emerald-500/10 to-transparent border-emerald-500/30" : "bg-gradient-to-r from-emerald-500/5 to-transparent"}`}>
                               <div className="flex items-center gap-4">
                                 <div className="relative">
                                   <Avatar className="w-12 h-12 border-2 border-emerald-200">
@@ -844,9 +805,7 @@ const AdminDashboard = () => {
                                       {nurse.full_name?.charAt(0) || "?"}
                                     </AvatarFallback>
                                   </Avatar>
-                                  {onShift && (
-                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
-                                  )}
+                                  {onShift && <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />}
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-2">
@@ -859,18 +818,8 @@ const AdminDashboard = () => {
                                     )}
                                   </div>
                                   <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
-                                    {nurse.email && (
-                                      <span className="flex items-center gap-1">
-                                        <Mail className="w-3.5 h-3.5" />
-                                        {nurse.email}
-                                      </span>
-                                    )}
-                                    {nurse.specialization && (
-                                      <span className="flex items-center gap-1">
-                                        <Briefcase className="w-3.5 h-3.5" />
-                                        {nurse.specialization}
-                                      </span>
-                                    )}
+                                    {nurse.email && <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" />{nurse.email}</span>}
+                                    {nurse.specialization && <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5" />{nurse.specialization}</span>}
                                   </div>
                                 </div>
                               </div>
@@ -912,12 +861,7 @@ const AdminDashboard = () => {
                         {receptionists.map((receptionist) => {
                           const onShift = isUserOnShift(receptionist.user_id);
                           return (
-                            <div
-                              key={receptionist.id}
-                              className={`flex items-center justify-between p-4 rounded-xl border transition-all hover:shadow-md ${
-                                onShift ? 'bg-gradient-to-r from-violet-500/10 to-transparent border-violet-500/30' : 'bg-gradient-to-r from-violet-500/5 to-transparent'
-                              }`}
-                            >
+                            <div key={receptionist.id} className={`flex items-center justify-between p-4 rounded-xl border transition-all hover:shadow-md ${onShift ? "bg-gradient-to-r from-violet-500/10 to-transparent border-violet-500/30" : "bg-gradient-to-r from-violet-500/5 to-transparent"}`}>
                               <div className="flex items-center gap-4">
                                 <div className="relative">
                                   <Avatar className="w-12 h-12 border-2 border-violet-200">
@@ -925,9 +869,7 @@ const AdminDashboard = () => {
                                       {receptionist.full_name?.charAt(0) || "?"}
                                     </AvatarFallback>
                                   </Avatar>
-                                  {onShift && (
-                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
-                                  )}
+                                  {onShift && <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />}
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-2">
@@ -940,18 +882,8 @@ const AdminDashboard = () => {
                                     )}
                                   </div>
                                   <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
-                                    {receptionist.email && (
-                                      <span className="flex items-center gap-1">
-                                        <Mail className="w-3.5 h-3.5" />
-                                        {receptionist.email}
-                                      </span>
-                                    )}
-                                    {receptionist.desk_location && (
-                                      <span className="flex items-center gap-1">
-                                        <MapPin className="w-3.5 h-3.5" />
-                                        {receptionist.desk_location}
-                                      </span>
-                                    )}
+                                    {receptionist.email && <span className="flex items-center gap-1"><Mail className="w-3.5 h-3.5" />{receptionist.email}</span>}
+                                    {receptionist.desk_location && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{receptionist.desk_location}</span>}
                                   </div>
                                 </div>
                               </div>
@@ -977,7 +909,7 @@ const AdminDashboard = () => {
                         <Clock className="w-5 h-5 text-primary" />
                       </div>
                       <div>
-                        <CardTitle>Today's Shifts</CardTitle>
+                        <CardTitle>Active Shifts</CardTitle>
                         <CardDescription>Monitor staff working hours in real-time</CardDescription>
                       </div>
                     </div>
@@ -986,41 +918,29 @@ const AdminDashboard = () => {
                     {shifts.length === 0 ? (
                       <div className="text-center py-12">
                         <Clock className="w-12 h-12 mx-auto mb-4 text-muted-foreground/30" />
-                        <p className="text-muted-foreground">No shifts recorded today</p>
+                        <p className="text-muted-foreground">No active shifts right now</p>
                       </div>
                     ) : (
                       <div className="space-y-4">
                         {shifts.map((shift) => {
-                          const user = users.find((u) => u.user_id === shift.staff_id);
-                          const startTime = new Date(shift.start_time);
-                          const endTime = shift.end_time ? new Date(shift.end_time) : null;
-                          const isActive = !shift.end_time;
+                          const user = users.find((u) => u.id === shift.staff_id);
                           const roleConfig = getRoleConfig(shift.role);
                           const RoleIcon = roleConfig.icon;
 
                           return (
-                            <div
-                              key={shift.id}
-                              className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
-                                isActive 
-                                  ? 'bg-gradient-to-r from-emerald-500/10 to-transparent border-emerald-500/30 shadow-sm' 
-                                  : 'bg-muted/30'
-                              }`}
-                            >
+                            <div key={shift.id} className="flex items-center justify-between p-4 rounded-xl border bg-gradient-to-r from-emerald-500/10 to-transparent border-emerald-500/30 shadow-sm">
                               <div className="flex items-center gap-4">
                                 <div className="relative">
                                   <Avatar className="w-12 h-12 border-2 border-background shadow-sm">
                                     <AvatarFallback className={`${roleConfig.bg} ${roleConfig.color}`}>
-                                      {user?.profiles?.full_name?.charAt(0) || "?"}
+                                      {user?.full_name?.charAt(0) || "?"}
                                     </AvatarFallback>
                                   </Avatar>
-                                  {isActive && (
-                                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
-                                  )}
+                                  <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-background rounded-full animate-pulse" />
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-2">
-                                    <p className="font-semibold">{user?.profiles?.full_name || "Unknown"}</p>
+                                    <p className="font-semibold">{user?.full_name || "Unknown"}</p>
                                     <Badge className={`${roleConfig.bg} ${roleConfig.color} ${roleConfig.border} border text-xs`}>
                                       <RoleIcon className="w-3 h-3 mr-1" />
                                       {shift.role}
@@ -1029,35 +949,17 @@ const AdminDashboard = () => {
                                   <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
                                     <span className="flex items-center gap-1">
                                       <Timer className="w-3.5 h-3.5" />
-                                      Started: {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      Started: {formatTime(shift.start_time)}
                                     </span>
                                   </div>
                                 </div>
                               </div>
-                              <div className="text-right">
-                                {isActive ? (
-                                  <div className="space-y-1">
-                                    <Badge className="bg-emerald-500 text-white shadow-sm">
-                                      <Activity className="w-3 h-3 mr-1 animate-pulse" />
-                                      Active
-                                    </Badge>
-                                    <p className="text-xs text-muted-foreground">
-                                      Duration: {getShiftDuration(shift.start_time)}
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <div className="space-y-1">
-                                    <p className="text-sm font-medium">
-                                      Ended: {endTime?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                      Duration:{" "}
-                                      {endTime
-                                        ? `${Math.floor((endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60))}h ${Math.floor(((endTime.getTime() - startTime.getTime()) % (1000 * 60 * 60)) / (1000 * 60))}m`
-                                        : "-"}
-                                    </p>
-                                  </div>
-                                )}
+                              <div className="text-right space-y-1">
+                                <Badge className="bg-emerald-500 text-white shadow-sm">
+                                  <Activity className="w-3 h-3 mr-1 animate-pulse" />
+                                  Active
+                                </Badge>
+                                <p className="text-xs text-muted-foreground">Duration: {getShiftDuration(shift.start_time)}</p>
                               </div>
                             </div>
                           );

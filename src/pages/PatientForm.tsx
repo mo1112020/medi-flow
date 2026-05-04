@@ -2,8 +2,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "@/hooks/use-toast";
+import { db } from "@/lib/firebase";
+import { collection, addDoc } from "firebase/firestore";
+import { toast } from "sonner";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -61,34 +62,25 @@ const PatientForm = () => {
   const onSubmit = async (values: PatientFormValues) => {
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.from("patients").insert([
-        {
-          full_name: values.full_name,
-          age: values.age,
-          gender: values.gender,
-          contact: values.contact,
-          email: values.email || null,
-          address: values.address || null,
-          medical_history: values.medical_history || null,
-          allergies: values.allergies || null,
-          chronic_conditions: values.chronic_conditions || null,
-        },
-      ]);
-
-      if (error) throw error;
-
-      toast({
-        title: "Success",
-        description: "Patient added successfully",
+      await addDoc(collection(db, "patients"), {
+        full_name: values.full_name,
+        age: values.age,
+        gender: values.gender,
+        contact: values.contact,
+        email: values.email || null,
+        address: values.address || null,
+        medical_history: values.medical_history || null,
+        allergies: values.allergies || null,
+        chronic_conditions: values.chronic_conditions || null,
+        payment_status: "pending",
+        created_at: new Date().toISOString(),
       });
+
+      toast.success("Patient added successfully");
       navigate("/patients");
     } catch (error) {
       console.error("Error adding patient:", error);
-      toast({
-        title: "Error",
-        description: "Failed to add patient",
-        variant: "destructive",
-      });
+      toast.error("Failed to add patient");
     } finally {
       setIsSubmitting(false);
     }

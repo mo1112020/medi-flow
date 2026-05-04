@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/lib/firebase";
+import { signOut } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import { Clock, LogOut, RefreshCw } from "lucide-react";
 
 const PendingApproval = () => {
@@ -12,19 +14,10 @@ const PendingApproval = () => {
   const checkStatus = async () => {
     setChecking(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate("/auth");
-        return;
-      }
-
-      const { data: roleData } = await supabase
-        .from("user_roles")
-        .select("status")
-        .eq("user_id", user.id)
-        .single();
-
-      if (roleData?.status === "approved") {
+      const user = auth.currentUser;
+      if (!user) { navigate("/auth"); return; }
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (snap.exists() && snap.data().status === "approved") {
         navigate("/");
       }
     } finally {
@@ -33,13 +26,13 @@ const PendingApproval = () => {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut(auth);
     navigate("/auth");
   };
 
   useEffect(() => {
     checkStatus();
-    const interval = setInterval(checkStatus, 10000); // Check every 10 seconds
+    const interval = setInterval(checkStatus, 10000);
     return () => clearInterval(interval);
   }, []);
 
@@ -62,19 +55,11 @@ const PendingApproval = () => {
             </p>
           </div>
           <div className="flex gap-3">
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={checkStatus}
-              disabled={checking}
-            >
+            <Button variant="outline" className="flex-1" onClick={checkStatus} disabled={checking}>
               <RefreshCw className={`w-4 h-4 mr-2 ${checking ? "animate-spin" : ""}`} />
               Check Status
             </Button>
-            <Button
-              variant="ghost"
-              onClick={handleLogout}
-            >
+            <Button variant="ghost" onClick={handleLogout}>
               <LogOut className="w-4 h-4 mr-2" />
               Logout
             </Button>

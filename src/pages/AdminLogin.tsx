@@ -5,8 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { auth, db } from "@/lib/firebase";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import { Shield, Lock, User, ArrowRight, Activity, KeyRound, AlertTriangle, XCircle, CheckCircle, Eye, EyeOff } from "lucide-react";
 import AnimatedMascot, { MascotMood } from "@/components/AnimatedMascot";
 
@@ -21,21 +23,16 @@ const AdminLogin = () => {
   const [loginSuccess, setLoginSuccess] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { toast } = useToast();
 
   // Check if user just logged out
   useEffect(() => {
     const loggedOut = searchParams.get("loggedOut");
     if (loggedOut === "true") {
       setMascotMood("goodbye");
-      toast({
-        title: "Goodbye, Commander! 👋",
-        description: "See you soon!",
-      });
-      // Reset mood after a few seconds
+      toast("Goodbye, Commander! 👋", { description: "See you soon!" });
       setTimeout(() => setMascotMood("happy"), 5000);
     }
-  }, [searchParams, toast]);
+  }, [searchParams]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,34 +41,23 @@ const AdminLogin = () => {
     setMascotMood("thinking");
 
     try {
-      const { data, error } = await supabase.functions.invoke("admin-login", {
-        body: { username, password },
-      });
-
-      if (error) throw error;
-
-      if (data.success) {
-        sessionStorage.setItem("adminToken", data.token);
-        sessionStorage.setItem("isAdmin", "true");
-        setMascotMood("excited");
-        setLoginSuccess(true);
-        toast({
-          title: "Welcome back, Admin! 🎉",
-          description: "Successfully logged in to admin panel",
-        });
-        setTimeout(() => navigate("/admin/dashboard"), 1500);
-      } else {
-        throw new Error(data.error || "Login failed");
+      const { user } = await signInWithEmailAndPassword(auth, username, password);
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (!snap.exists() || snap.data().role !== "admin") {
+        await auth.signOut();
+        throw new Error("Access denied. This account does not have admin privileges.");
       }
+      setMascotMood("excited");
+      setLoginSuccess(true);
+      toast.success("Welcome back, Admin! 🎉", { description: "Successfully logged in to admin panel" });
+      setTimeout(() => navigate("/admin/dashboard"), 1500);
     } catch (error: any) {
       setMascotMood("concerned");
-      setLoginError(error.message || "Invalid credentials. Please try again.");
-      toast({
-        title: "Login Failed",
-        description: error.message || "Invalid credentials",
-        variant: "destructive",
-      });
-      // Reset mascot mood after a delay
+      const msg = error.code === "auth/invalid-credential"
+        ? "Invalid email or password."
+        : error.message || "Invalid credentials. Please try again.";
+      setLoginError(msg);
+      toast.error("Login Failed", { description: msg });
       setTimeout(() => {
         if (!loginSuccess) setMascotMood("neutral");
       }, 3000);
@@ -179,7 +165,7 @@ const AdminLogin = () => {
               <form onSubmit={handleLogin} className="space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="username" className="text-sm font-medium">
-                    Username
+                    Email
                   </Label>
                   <div className="relative">
                     <User className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors duration-200 ${
@@ -187,8 +173,8 @@ const AdminLogin = () => {
                     }`} />
                     <Input
                       id="username"
-                      type="text"
-                      placeholder="Enter admin username"
+                      type="email"
+                      placeholder="Enter admin email"
                       value={username}
                       onChange={handleInputChange(setUsername)}
                       className={`pl-10 h-12 transition-all duration-200 ${

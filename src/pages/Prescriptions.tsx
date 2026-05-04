@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy, doc, getDoc } from "firebase/firestore";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,20 +18,29 @@ const Prescriptions = () => {
   const { isDoctor } = useUserRole();
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Get all prescriptions with patient and doctor info
   const { data: prescriptions, isLoading } = useQuery({
     queryKey: ["allPrescriptions"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("prescriptions")
-        .select(`
-          *,
-          patients:patient_id (full_name, age, gender),
-          doctors:doctor_id (full_name, specialty)
-        `)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
+      const q = query(collection(db, "prescriptions"), orderBy("created_at", "desc"));
+      const snap = await getDocs(q);
+      const prescs = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+
+      const patientIds = [...new Set(prescs.map(p => p.patient_id).filter(Boolean))];
+      const doctorIds = [...new Set(prescs.map(p => p.doctor_id).filter(Boolean))];
+
+      const [patientDocs, doctorDocs] = await Promise.all([
+        Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id)))),
+        Promise.all(doctorIds.map(id => getDoc(doc(db, "doctors", id)))),
+      ]);
+
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      const doctorMap = Object.fromEntries(doctorDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+
+      return prescs.map(p => ({
+        ...p,
+        patients: patientMap[p.patient_id] || null,
+        doctors: doctorMap[p.doctor_id] || null,
+      }));
     },
   });
 

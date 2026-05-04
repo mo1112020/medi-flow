@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "@/hooks/use-toast";
+import { auth, db } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy, where, addDoc } from "firebase/firestore";
+import { toast } from "sonner";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -77,25 +78,15 @@ const AppointmentBooking = () => {
   }, [selectedPatient, selectedDoctor, selectedDate, selectedTime]);
 
   const fetchDoctors = async () => {
-    const { data, error } = await supabase
-      .from("doctors")
-      .select("*")
-      .order("full_name");
-
-    if (!error && data) {
-      setDoctors(data);
-    }
+    const q = query(collection(db, "doctors"), orderBy("full_name"));
+    const snap = await getDocs(q);
+    setDoctors(snap.docs.map(d => ({ id: d.id, ...d.data() })) as Doctor[]);
   };
 
   const fetchPatients = async () => {
-    const { data, error } = await supabase
-      .from("patients")
-      .select("id, full_name")
-      .order("full_name");
-
-    if (!error && data) {
-      setPatients(data);
-    }
+    const q = query(collection(db, "patients"), orderBy("full_name"));
+    const snap = await getDocs(q);
+    setPatients(snap.docs.map(d => ({ id: d.id, ...d.data() })) as Patient[]);
   };
 
   const generateTimeSlots = async () => {
@@ -114,63 +105,49 @@ const AppointmentBooking = () => {
     }
 
     const dateStr = format(selectedDate, "yyyy-MM-dd");
-    const { data: appointments } = await supabase
-      .from("appointments")
-      .select("appointment_time")
-      .eq("doctor_id", selectedDoctor.id)
-      .eq("appointment_date", dateStr)
-      .neq("status", "cancelled");
-
-    if (appointments) {
-      const bookedTimes = new Set(appointments.map((apt) => apt.appointment_time));
-      slots.forEach((slot) => {
-        if (bookedTimes.has(slot.time)) {
-          slot.available = false;
-        }
-      });
-    }
+    const q = query(
+      collection(db, "appointments"),
+      where("doctor_id", "==", selectedDoctor.id),
+      where("appointment_date", "==", dateStr),
+      where("status", "!=", "cancelled")
+    );
+    const snap = await getDocs(q);
+    const bookedTimes = new Set(snap.docs.map(d => d.data().appointment_time));
+    slots.forEach((slot) => {
+      if (bookedTimes.has(slot.time)) {
+        slot.available = false;
+      }
+    });
 
     setTimeSlots(slots);
   };
 
   const bookAppointment = async () => {
     if (!selectedDoctor || !selectedPatient || !selectedDate || !selectedTime) {
-      toast({
-        title: "Missing information",
-        description: "Please complete all steps to book an appointment",
-        variant: "destructive",
-      });
+      toast.error("Missing information", { description: "Please complete all steps to book an appointment" });
       return;
     }
 
     setLoading(true);
 
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    const { error } = await supabase.from("appointments").insert({
-      doctor_id: selectedDoctor.id,
-      patient_id: selectedPatient.id,
-      appointment_date: format(selectedDate, "yyyy-MM-dd"),
-      appointment_time: selectedTime,
-      status: "pending",
-      created_by: user?.id,
-    });
-
-    setLoading(false);
-
-    if (error) {
-      toast({
-        title: "Error",
-        description: "Failed to book appointment",
-        variant: "destructive",
+    try {
+      const user = auth.currentUser;
+      await addDoc(collection(db, "appointments"), {
+        doctor_id: selectedDoctor.id,
+        patient_id: selectedPatient.id,
+        appointment_date: format(selectedDate, "yyyy-MM-dd"),
+        appointment_time: selectedTime,
+        status: "pending",
+        created_by: user?.uid,
+        created_at: new Date().toISOString(),
       });
-    } else {
-      toast({
-        title: "Appointment Booked!",
-        description: `Successfully scheduled for ${format(selectedDate, "MMM d")} at ${selectedTime.slice(0, 5)}`,
-      });
+      toast.success("Appointment Booked!", { description: `Successfully scheduled for ${format(selectedDate, "MMM d")} at ${selectedTime.slice(0, 5)}` });
       setSelectedTime("");
       generateTimeSlots();
+    } catch {
+      toast.error("Failed to book appointment");
+    } finally {
+      setLoading(false);
     }
   };
 

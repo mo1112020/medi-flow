@@ -17,7 +17,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/firebase";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { useNavigate, useParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
@@ -32,17 +33,20 @@ const AppointmentDetail = () => {
   const { data: appointment, isLoading } = useQuery({
     queryKey: ["appointment", id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(`
-          *,
-          patients (id, full_name, contact, gender, age, email),
-          doctors (id, full_name, specialty, contact)
-        `)
-        .eq("id", id!)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
+      const snap = await getDoc(doc(db, "appointments", id!));
+      if (!snap.exists()) return null;
+      const apt = { id: snap.id, ...snap.data() } as any;
+
+      const [patientSnap, doctorSnap] = await Promise.all([
+        apt.patient_id ? getDoc(doc(db, "patients", apt.patient_id)) : Promise.resolve(null),
+        apt.doctor_id ? getDoc(doc(db, "doctors", apt.doctor_id)) : Promise.resolve(null),
+      ]);
+
+      return {
+        ...apt,
+        patients: patientSnap?.exists() ? { id: patientSnap.id, ...patientSnap.data() } : null,
+        doctors: doctorSnap?.exists() ? { id: doctorSnap.id, ...doctorSnap.data() } : null,
+      };
     },
     enabled: !!id,
   });
@@ -58,13 +62,13 @@ const AppointmentDetail = () => {
   };
 
   const updateStatus = async (status: "pending" | "confirmed" | "cancelled" | "completed") => {
-    const { error } = await supabase.from("appointments").update({ status }).eq("id", id!);
-    if (error) {
-      toast.error("Failed to update status");
-    } else {
+    try {
+      await updateDoc(doc(db, "appointments", id!), { status });
       toast.success(`Appointment ${status}`);
       queryClient.invalidateQueries({ queryKey: ["appointment", id] });
       queryClient.invalidateQueries({ queryKey: ["appointments"] });
+    } catch {
+      toast.error("Failed to update status");
     }
   };
 

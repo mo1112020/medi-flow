@@ -3,7 +3,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useNavigate, useParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, query, where, orderBy, limit, doc, getDoc, updateDoc } from "firebase/firestore";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -77,13 +78,9 @@ const PatientDetail = () => {
     queryKey: ["patientVitals", id],
     queryFn: async () => {
       if (!id) return [];
-      const { data, error } = await supabase
-        .from("patient_vitals")
-        .select("*")
-        .eq("patient_id", id)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
+      const q = query(collection(db, "patient_vitals"), where("patient_id", "==", id), orderBy("created_at", "desc"));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     },
     enabled: !!id,
   });
@@ -92,13 +89,9 @@ const PatientDetail = () => {
     queryKey: ["patientDocuments", id],
     queryFn: async () => {
       if (!id) return [];
-      const { data, error } = await supabase
-        .from("patient_documents")
-        .select("*")
-        .eq("patient_id", id)
-        .order("uploaded_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
+      const q = query(collection(db, "patient_documents"), where("patient_id", "==", id), orderBy("uploaded_at", "desc"));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
     },
     enabled: !!id,
   });
@@ -107,13 +100,13 @@ const PatientDetail = () => {
     queryKey: ["patientPrescriptions", id],
     queryFn: async () => {
       if (!id) return [];
-      const { data, error } = await supabase
-        .from("prescriptions")
-        .select(`*, doctors:doctor_id (full_name)`)
-        .eq("patient_id", id)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
+      const q = query(collection(db, "prescriptions"), where("patient_id", "==", id), orderBy("created_at", "desc"));
+      const snap = await getDocs(q);
+      const rxs = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const doctorIds = [...new Set(rxs.map(r => r.doctor_id).filter(Boolean))];
+      const doctorDocs = await Promise.all(doctorIds.map(did => getDoc(doc(db, "doctors", did))));
+      const doctorMap = Object.fromEntries(doctorDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return rxs.map(r => ({ ...r, doctors: doctorMap[r.doctor_id] || null }));
     },
     enabled: !!id,
   });
@@ -122,14 +115,13 @@ const PatientDetail = () => {
     queryKey: ["patientAppointments", id],
     queryFn: async () => {
       if (!id) return [];
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(`*, doctors:doctor_id (full_name, specialty)`)
-        .eq("patient_id", id)
-        .order("appointment_date", { ascending: false })
-        .limit(5);
-      if (error) throw error;
-      return data || [];
+      const q = query(collection(db, "appointments"), where("patient_id", "==", id), orderBy("appointment_date", "desc"), limit(5));
+      const snap = await getDocs(q);
+      const apts = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const doctorIds = [...new Set(apts.map(a => a.doctor_id).filter(Boolean))];
+      const doctorDocs = await Promise.all(doctorIds.map(did => getDoc(doc(db, "doctors", did))));
+      const doctorMap = Object.fromEntries(doctorDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      return apts.map(a => ({ ...a, doctors: doctorMap[a.doctor_id] || null }));
     },
     enabled: !!id,
   });
@@ -152,64 +144,49 @@ const PatientDetail = () => {
   useEffect(() => {
     const fetchPatient = async () => {
       if (!id) return;
-
-      const { data, error } = await supabase
-        .from("patients")
-        .select("*")
-        .eq("id", id)
-        .maybeSingle();
-
-      if (error) {
+      try {
+        const snap = await getDoc(doc(db, "patients", id));
+        if (!snap.exists()) {
+          toast.error("Patient not found");
+          navigate("/patients");
+          return;
+        }
+        const data = snap.data() as any;
+        form.reset({
+          full_name: data.full_name,
+          age: data.age,
+          gender: data.gender as "male" | "female" | "other",
+          contact: data.contact,
+          email: data.email || "",
+          address: data.address || "",
+          medical_history: data.medical_history || "",
+          allergies: data.allergies || "",
+          chronic_conditions: data.chronic_conditions || "",
+        });
+        setLoading(false);
+      } catch {
         toast.error("Failed to load patient");
         navigate("/patients");
-        return;
       }
-
-      if (!data) {
-        toast.error("Patient not found");
-        navigate("/patients");
-        return;
-      }
-
-      form.reset({
-        full_name: data.full_name,
-        age: data.age,
-        gender: data.gender as "male" | "female" | "other",
-        contact: data.contact,
-        email: data.email || "",
-        address: data.address || "",
-        medical_history: data.medical_history || "",
-        allergies: data.allergies || "",
-        chronic_conditions: data.chronic_conditions || "",
-      });
-      setLoading(false);
     };
-
     fetchPatient();
   }, [id, navigate, form]);
 
   const onSubmit = async (values: PatientFormValues) => {
     if (!id) return;
     setSaving(true);
-
     try {
-      const { error } = await supabase
-        .from("patients")
-        .update({
-          full_name: values.full_name,
-          age: values.age,
-          gender: values.gender,
-          contact: values.contact,
-          email: values.email || null,
-          address: values.address || null,
-          medical_history: values.medical_history || null,
-          allergies: values.allergies || null,
-          chronic_conditions: values.chronic_conditions || null,
-        })
-        .eq("id", id);
-
-      if (error) throw error;
-
+      await updateDoc(doc(db, "patients", id), {
+        full_name: values.full_name,
+        age: values.age,
+        gender: values.gender,
+        contact: values.contact,
+        email: values.email || null,
+        address: values.address || null,
+        medical_history: values.medical_history || null,
+        allergies: values.allergies || null,
+        chronic_conditions: values.chronic_conditions || null,
+      });
       toast.success("Patient updated successfully");
       setIsEditing(false);
     } catch (error) {

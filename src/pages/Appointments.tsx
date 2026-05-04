@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Calendar as CalendarIcon, Clock, User, Stethoscope, Search, CheckCircle2, XCircle, AlertCircle, Filter, ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy, doc, getDoc } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { format, isToday, isTomorrow, isPast, parseISO } from "date-fns";
@@ -20,18 +21,26 @@ const Appointments = () => {
   const { data: appointments, isLoading } = useQuery({
     queryKey: ["appointments"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(`
-          *,
-          patients (full_name, contact, gender),
-          doctors (full_name, specialty)
-        `)
-        .order("appointment_date", { ascending: true })
-        .order("appointment_time", { ascending: true });
-      
-      if (error) throw error;
-      return data;
+      const q = query(collection(db, "appointments"), orderBy("appointment_date"), orderBy("appointment_time"));
+      const snap = await getDocs(q);
+      const apts = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+
+      const patientIds = [...new Set(apts.map(a => a.patient_id).filter(Boolean))];
+      const doctorIds = [...new Set(apts.map(a => a.doctor_id).filter(Boolean))];
+
+      const [patientDocs, doctorDocs] = await Promise.all([
+        Promise.all(patientIds.map(id => getDoc(doc(db, "patients", id)))),
+        Promise.all(doctorIds.map(id => getDoc(doc(db, "doctors", id)))),
+      ]);
+
+      const patientMap = Object.fromEntries(patientDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+      const doctorMap = Object.fromEntries(doctorDocs.filter(d => d.exists()).map(d => [d.id, d.data()]));
+
+      return apts.map(a => ({
+        ...a,
+        patients: patientMap[a.patient_id] || null,
+        doctors: doctorMap[a.doctor_id] || null,
+      }));
     },
   });
 

@@ -4,7 +4,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy, where, addDoc } from "firebase/firestore";
 import { toast } from "sonner";
 import DashboardLayout from "@/components/Layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -53,40 +54,26 @@ const CreatePrescription = () => {
     },
   });
 
-  // Get current user's doctor record
-  const { data: currentUser } = useQuery({
-    queryKey: ["currentUser"],
-    queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      return user;
-    },
-  });
+  const currentUser = auth.currentUser;
 
   const { data: doctorRecord, isLoading: loadingDoctor } = useQuery({
-    queryKey: ["doctorRecord", currentUser?.id],
+    queryKey: ["doctorRecord", currentUser?.uid],
     queryFn: async () => {
-      if (!currentUser?.id) return null;
-      const { data, error } = await supabase
-        .from("doctors")
-        .select("*")
-        .eq("user_id", currentUser.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
+      if (!currentUser?.uid) return null;
+      const q = query(collection(db, "doctors"), where("user_id", "==", currentUser.uid));
+      const snap = await getDocs(q);
+      if (snap.empty) return null;
+      return { id: snap.docs[0].id, ...snap.docs[0].data() } as any;
     },
-    enabled: !!currentUser?.id,
+    enabled: !!currentUser?.uid,
   });
 
-  // Get all patients
   const { data: patients, isLoading: loadingPatients } = useQuery({
     queryKey: ["allPatients"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("patients")
-        .select("id, full_name, age, gender")
-        .order("full_name");
-      if (error) throw error;
-      return data || [];
+      const q = query(collection(db, "patients"), orderBy("full_name"));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
     },
   });
 
@@ -125,18 +112,18 @@ const CreatePrescription = () => {
         throw new Error("Please add at least one medication");
       }
 
-      const prescriptionData = prescriptions.map(med => ({
-        patient_id: patientId,
-        doctor_id: doctorRecord.id,
-        medication_name: med.medication_name,
-        dosage: med.dosage,
-        frequency: med.frequency,
-        duration: med.duration,
-        notes: med.notes || null,
-      }));
-
-      const { error } = await supabase.from("prescriptions").insert(prescriptionData);
-      if (error) throw error;
+      await Promise.all(prescriptions.map(med =>
+        addDoc(collection(db, "prescriptions"), {
+          patient_id: patientId,
+          doctor_id: doctorRecord.id,
+          medication_name: med.medication_name,
+          dosage: med.dosage,
+          frequency: med.frequency,
+          duration: med.duration,
+          notes: med.notes || null,
+          created_at: new Date().toISOString(),
+        })
+      ));
     },
     onSuccess: () => {
       toast.success("Prescription saved successfully");

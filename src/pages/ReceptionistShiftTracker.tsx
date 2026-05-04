@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { auth, db } from "@/lib/firebase";
+import { collection, getDocs, query, where, orderBy, addDoc, updateDoc, doc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
@@ -51,92 +52,62 @@ const ReceptionistShiftTracker = () => {
   };
 
   const fetchShifts = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
+
+    const snap = await getDocs(query(
+      collection(db, "receptionist_shifts"),
+      where("receptionist_id", "==", user.uid),
+      orderBy("start_time", "desc")
+    ));
+    const allShifts = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
 
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
     const nextDay = format(new Date(selectedDate.getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
-    
-    const { data } = await supabase
-      .from("receptionist_shifts")
-      .select("*")
-      .eq("receptionist_id", user.id)
-      .gte("start_time", dateStr)
-      .lt("start_time", nextDay)
-      .order("start_time", { ascending: false });
-
-    setShifts(data || []);
-    setDailyHours(calculateTotalHours(data || []));
-    
     const weekStart = format(startOfWeek(selectedDate, { weekStartsOn: 1 }), 'yyyy-MM-dd');
     const nextWeekDay = format(new Date(endOfWeek(selectedDate, { weekStartsOn: 1 }).getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
-    
-    const { data: weeklyData } = await supabase
-      .from("receptionist_shifts")
-      .select("*")
-      .eq("receptionist_id", user.id)
-      .gte("start_time", weekStart)
-      .lt("start_time", nextWeekDay);
-    
-    setWeeklyHours(calculateTotalHours(weeklyData || []));
-    
     const monthStart = format(startOfMonth(selectedDate), 'yyyy-MM-dd');
     const nextMonthDay = format(new Date(endOfMonth(selectedDate).getTime() + 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
-    
-    const { data: monthlyData } = await supabase
-      .from("receptionist_shifts")
-      .select("*")
-      .eq("receptionist_id", user.id)
-      .gte("start_time", monthStart)
-      .lt("start_time", nextMonthDay);
-    
-    setMonthlyHours(calculateTotalHours(monthlyData || []));
-    setTotalShiftsThisMonth((monthlyData || []).filter(s => s.end_time).length);
-    
-    const { data: activeData } = await supabase
-      .from("receptionist_shifts")
-      .select("*")
-      .eq("receptionist_id", user.id)
-      .is("end_time", null)
-      .order("start_time", { ascending: false })
-      .limit(1);
-    
-    setActiveShift(activeData?.[0] || null);
+
+    const dailyShifts = allShifts.filter(s => s.start_time >= dateStr && s.start_time < nextDay);
+    const weeklyShifts = allShifts.filter(s => s.start_time >= weekStart && s.start_time < nextWeekDay);
+    const monthlyShifts = allShifts.filter(s => s.start_time >= monthStart && s.start_time < nextMonthDay);
+
+    setShifts(dailyShifts);
+    setDailyHours(calculateTotalHours(dailyShifts));
+    setWeeklyHours(calculateTotalHours(weeklyShifts));
+    setMonthlyHours(calculateTotalHours(monthlyShifts));
+    setTotalShiftsThisMonth(monthlyShifts.filter(s => s.end_time).length);
+    setActiveShift(allShifts.find(s => !s.end_time) || null);
     setLoading(false);
   };
 
   const startShift = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = auth.currentUser;
     if (!user) return;
 
-    const { error } = await supabase
-      .from("receptionist_shifts")
-      .insert({
-        receptionist_id: user.id,
+    try {
+      await addDoc(collection(db, "receptionist_shifts"), {
+        receptionist_id: user.uid,
         start_time: new Date().toISOString(),
+        end_time: null,
       });
-
-    if (error) {
-      toast.error("Failed to start shift");
-    } else {
       toast.success("Shift started! Have a productive day!");
       fetchShifts();
+    } catch {
+      toast.error("Failed to start shift");
     }
   };
 
   const endShift = async () => {
     if (!activeShift) return;
 
-    const { error } = await supabase
-      .from("receptionist_shifts")
-      .update({ end_time: new Date().toISOString() })
-      .eq("id", activeShift.id);
-
-    if (error) {
-      toast.error("Failed to end shift");
-    } else {
+    try {
+      await updateDoc(doc(db, "receptionist_shifts", activeShift.id), { end_time: new Date().toISOString() });
       toast.success("Shift ended! Great work today!");
       fetchShifts();
+    } catch {
+      toast.error("Failed to end shift");
     }
   };
 
